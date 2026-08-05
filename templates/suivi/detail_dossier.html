@@ -1,0 +1,216 @@
+{% extends 'base.html' %}
+
+{% block titre %}{{ dossier.reference }}{% endblock %}
+
+{% block contenu %}
+  <div class="fiche__entete">
+    <h1>{{ dossier.intitule }}</h1>
+    <span class="statut {{ statut_classe }}">{{ statut_libelle }}</span>
+  </div>
+  <p class="fiche__reference">
+    <span class="code-projet">{{ dossier.projet.code }}</span>
+    Référence {{ dossier.reference }} · {{ dossier.get_type_display }}
+  </p>
+
+  {% if dossier.est_archive %}
+    <p class="message message--warning">
+      Dossier archivé le {{ dossier.date_archivage|date:"d/m/Y" }}
+      {% if dossier.archive_par %}par {{ dossier.archive_par.nom_complet }}{% endif %}.
+      Motif : {{ dossier.motif_archivage }}
+    </p>
+  {% endif %}
+
+  <div class="actions">
+    {% if peut_modifier %}
+      <a class="bouton bouton--principal" href="{% url 'suivi:modifier_dossier' dossier.pk %}">
+        Modifier
+      </a>
+    {% endif %}
+    {% if peut_transmettre %}
+      <a class="bouton bouton--principal" href="{% url 'suivi:transmettre_au_bailleur' dossier.pk %}">
+        {% if est_resoumission %}Corriger et resoumettre{% else %}Transmettre au bailleur{% endif %}
+      </a>
+    {% endif %}
+    {% if peut_enregistrer_reaction %}
+      <a class="bouton bouton--principal" href="{% url 'suivi:enregistrer_reaction' dossier.pk %}">
+        Enregistrer la réaction du bailleur
+      </a>
+    {% endif %}
+    {% if peut_modifier %}
+      <a class="bouton bouton--secondaire" href="{% url 'suivi:ajouter_relance' dossier.pk %}">
+        Enregistrer une relance
+      </a>
+    {% endif %}
+    {% if peut_archiver %}
+      {% if dossier.est_archive %}
+        <form method="post" action="{% url 'suivi:desarchiver_dossier' dossier.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="bouton bouton--secondaire">Désarchiver</button>
+        </form>
+      {% else %}
+        <a class="bouton bouton--secondaire" href="{% url 'suivi:archiver_dossier' dossier.pk %}">
+          Archiver
+        </a>
+      {% endif %}
+    {% endif %}
+    <a class="bouton bouton--secondaire" href="{% url 'suivi:liste_dossiers' %}">Retour à la liste</a>
+  </div>
+
+  <div class="colonnes" style="margin-top:1.5rem">
+    <div>
+      <div class="carte">
+        <h2 style="margin-top:0">Dates du cycle de vie</h2>
+        <dl class="definitions">
+          <div>
+            <dt>Publication</dt>
+            <dd>{% if dossier.date_publication %}{{ dossier.date_publication|date:"d/m/Y" }}{% else %}<span class="absent">Non renseignée</span>{% endif %}</dd>
+          </div>
+          <div>
+            <dt>Expiration</dt>
+            <dd>{% if dossier.date_expiration %}{{ dossier.date_expiration|date:"d/m/Y" }}{% else %}<span class="absent">Non renseignée</span>{% endif %}</dd>
+          </div>
+          <div>
+            <dt>Fin d’évaluation</dt>
+            <dd>{% if dossier.date_fin_evaluation %}{{ dossier.date_fin_evaluation|date:"d/m/Y" }}{% else %}<span class="absent">Non renseignée</span>{% endif %}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="carte">
+        <h2 style="margin-top:0">
+          Cycle avec le bailleur
+          {% if soumissions %}
+            <span class="aide" style="display:inline;font-weight:400">
+              — {{ soumissions|length }} soumission{{ soumissions|length|pluralize }}
+            </span>
+          {% endif %}
+        </h2>
+        {% if soumissions %}
+          <ul class="chronologie">
+            {% for s in soumissions %}
+              <li>
+                <span class="chronologie__action">Soumission n°{{ s.numero }}</span>
+                <div class="chronologie__meta">
+                  Envoyée le {{ s.date_envoi|date:"d/m/Y" }} par {{ s.auteur.nom_complet }}
+                </div>
+                {% if s.date_reaction %}
+                  <div style="font-size:0.92rem;margin-top:0.2rem">
+                    Réaction le {{ s.date_reaction|date:"d/m/Y" }}
+                    {% if s.delai_reaction is not None %}
+                      <span class="aide" style="display:inline">
+                        (en {{ s.delai_reaction }} jour{{ s.delai_reaction|pluralize }})
+                      </span>
+                    {% endif %}
+                    —
+                    {% if s.issue %}
+                      <strong>{{ s.get_issue_display }}</strong>
+                    {% else %}
+                      <span class="absent">issue à préciser</span>
+                    {% endif %}
+                  </div>
+                  {% if s.motif_rejet %}
+                    <p style="margin:0.3rem 0 0;font-size:0.9rem;white-space:pre-wrap">
+                      {{ s.motif_rejet }}
+                    </p>
+                  {% endif %}
+                {% else %}
+                  <div class="absent" style="font-size:0.92rem">Réaction en attente.</div>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="absent" style="margin:0">
+            Ce dossier n’a pas encore été transmis au bailleur.
+          </p>
+        {% endif %}
+      </div>
+
+      <div class="carte">
+        <h2 style="margin-top:0">Observations</h2>
+        {% if dossier.observations %}
+          <p style="white-space:pre-wrap;margin:0">{{ dossier.observations }}</p>
+        {% else %}
+          <p class="absent" style="margin:0">Aucune observation.</p>
+        {% endif %}
+      </div>
+
+      <div class="carte">
+        <h2 style="margin-top:0">Relances au bailleur</h2>
+        {% if relances %}
+          <ul class="chronologie">
+            {% for relance in relances %}
+              <li>
+                <span class="chronologie__action">{{ relance.get_canal_display }}</span>
+                <span class="chronologie__meta">
+                  — {{ relance.date|date:"d/m/Y" }}, par {{ relance.auteur.nom_complet }}
+                </span>
+                {% if relance.commentaire %}
+                  <p style="margin:0.2rem 0 0;font-size:0.9rem">{{ relance.commentaire }}</p>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="absent" style="margin:0">Aucune relance enregistrée.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div>
+      <div class="carte">
+        <h2 style="margin-top:0">Suivi</h2>
+        <dl class="definitions" style="font-size:0.92rem">
+          <div style="grid-template-columns:1fr">
+            <dt>Responsable</dt>
+            <dd>{% if dossier.responsable %}{{ dossier.responsable.nom_complet }}{% else %}<span class="absent">Non assigné</span>{% endif %}</dd>
+          </div>
+          <div style="grid-template-columns:1fr">
+            <dt>Créé par</dt>
+            <dd>{{ dossier.auteur.nom_complet }}, le {{ dossier.date_creation|date:"d/m/Y à H:i" }}</dd>
+          </div>
+          <div style="grid-template-columns:1fr">
+            <dt>Dernière modification</dt>
+            <dd>{{ dossier.date_modification|date:"d/m/Y à H:i" }}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="carte">
+        <h2 style="margin-top:0">Journal d’audit</h2>
+        <ul class="chronologie">
+          {% for entree in evenements %}
+            <li>
+              <span class="chronologie__action">
+                {{ entree.evenement.get_type_evenement_display }}
+              </span>
+              <div class="chronologie__meta">
+                {{ entree.evenement.horodatage|date:"d/m/Y à H:i" }} ·
+                {% if entree.evenement.utilisateur %}
+                  {{ entree.evenement.utilisateur.nom_complet }}
+                {% else %}
+                  Compte supprimé
+                {% endif %}
+              </div>
+              {% if entree.changements %}
+                <ul class="chronologie__ecarts">
+                  {% for changement in entree.changements %}
+                    <li>
+                      {{ changement.libelle }} :
+                      {% if changement.a_un_avant %}
+                        <span class="valeur-avant">{{ changement.avant }}</span> →
+                      {% endif %}
+                      <span class="valeur-apres">{{ changement.apres }}</span>
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+            </li>
+          {% empty %}
+            <li class="absent">Aucun événement enregistré.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+{% endblock %}

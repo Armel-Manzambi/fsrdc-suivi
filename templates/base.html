@@ -1,0 +1,69 @@
+{% load static %}<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titre %}Suivi des dossiers{% endblock %} — FSRDC</title>
+  <link rel="icon" type="image/png" href="{% static 'img/fsrdc-favicon.png' %}">
+  <link rel="stylesheet" href="{% static 'css/fsrdc.css' %}">
+  {% comment %}
+    HTMX servi localement et non depuis un CDN : la connectivité peut être
+    coupée ou filtrée, et une page ne doit pas dépendre d'un tiers (§8).
+  {% endcomment %}
+  <script src="{% static 'js/htmx.min.js' %}" defer></script>
+</head>
+<body>
+  <a class="lien-evitement" href="#contenu-principal">Aller au contenu principal</a>
+
+  <header class="entete">
+    <div class="entete__contenu">
+      <div class="entete__identite">
+        <a class="entete__logo" href="{% url 'suivi:tableau_de_bord' %}">
+          <img src="{% static 'img/fsrdc-logo-entete.png' %}"
+               alt="Fonds Social de la République Démocratique du Congo">
+        </a>
+        <p class="entete__application">Suivi des appels d’offres et offres d’emploi</p>
+      </div>
+      {% if user.is_authenticated %}
+        <div class="entete__utilisateur">
+          <span><strong>{{ user.nom_complet }}</strong> ({{ user.get_role_display }})</span>
+          <a href="{% url 'comptes:changement_mot_de_passe' %}">Mot de passe</a>
+          <form method="post" action="{% url 'comptes:deconnexion' %}">
+            {% csrf_token %}
+            <button type="submit" class="bouton bouton--secondaire">Se déconnecter</button>
+          </form>
+        </div>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if user.is_authenticated %}
+    <nav class="navigation" aria-label="Navigation principale">
+      <ul>
+        <li><a href="{% url 'suivi:tableau_de_bord' %}">Tableau de bord</a></li>
+        <li><a href="{% url 'suivi:liste_dossiers' %}">Dossiers</a></li>
+        {% if user.role == 'ADMIN' %}
+          <li><a href="{% url 'comptes:liste_utilisateurs' %}">Utilisateurs</a></li>
+          <li><a href="{% url 'admin:index' %}">Administration</a></li>
+        {% endif %}
+      </ul>
+    </nav>
+  {% endif %}
+
+  <main class="contenu" id="contenu-principal">
+    {% if messages %}
+      <ul class="messages">
+        {% for message in messages %}
+          <li class="message message--{{ message.tags }}">{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    {% block contenu %}{% endblock %}
+  </main>
+
+  <footer class="pied">
+    Fonds Social de la République Démocratique du Congo
+  </footer>
+</body>
+</html>

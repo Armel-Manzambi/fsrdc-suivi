@@ -1,0 +1,83 @@
+{% comment %}
+Fragment renvoyé seul lors d'une requête HTMX : seule la table est remplacée,
+pas toute la page (§8, débit limité).
+{% endcomment %}
+<div id="resultats">
+  <p class="compteur-resultats" role="status">
+    {{ total }} dossier{{ total|pluralize }} correspond{{ total|pluralize:"ent" }} aux critères.
+  </p>
+
+  {% if page.object_list %}
+    <div class="carte tableau-defilant" style="padding:0">
+      <table class="tableau tableau--dossiers">
+        <thead>
+          <tr>
+            <th scope="col">{% include 'suivi/partiels/entete_tri.html' with cle='reference' libelle='Référence' %}</th>
+            <th scope="col">{% include 'suivi/partiels/entete_tri.html' with cle='projet' libelle='Projet' %}</th>
+            <th scope="col">{% include 'suivi/partiels/entete_tri.html' with cle='intitule' libelle='Intitulé' %}</th>
+            <th scope="col">Type</th>
+            <th scope="col">{% include 'suivi/partiels/entete_tri.html' with cle='expiration' libelle='Expiration' %}</th>
+            <th scope="col">Responsable</th>
+            <th scope="col">Statut</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for dossier in page.object_list %}
+            <tr class="{{ dossier.statut_classe }}{% if dossier.est_archive %} ligne-archivee{% endif %}">
+              <td class="reference">{{ dossier.reference }}</td>
+              <td><span class="code-projet">{{ dossier.projet.code }}</span></td>
+              <td class="intitule">
+                <a href="{% url 'suivi:detail_dossier' dossier.pk %}">{{ dossier.intitule }}</a>
+                {% if dossier.est_archive %}<span class="etiquette etiquette--inactif">Archivé</span>{% endif %}
+              </td>
+              <td>{{ dossier.get_type_display }}</td>
+              <td class="date">
+                {% if dossier.date_expiration %}
+                  {{ dossier.date_expiration|date:"d/m/Y" }}
+                {% else %}
+                  <span class="absent">—</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if dossier.responsable %}
+                  {{ dossier.responsable.nom_complet }}
+                {% else %}
+                  <span class="absent">Non assigné</span>
+                {% endif %}
+              </td>
+              <td><span class="statut {{ dossier.statut_classe }}">{{ dossier.statut_libelle }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if page.has_other_pages %}
+      <nav class="pagination" aria-label="Pagination des dossiers">
+        {% if page.has_previous %}
+          <a class="bouton bouton--secondaire"
+             href="?page={{ page.previous_page_number }}{% if parametres %}&{{ parametres }}{% endif %}">
+            Page précédente
+          </a>
+        {% endif %}
+        <span class="pagination__position">
+          Page {{ page.number }} sur {{ page.paginator.num_pages }}
+        </span>
+        {% if page.has_next %}
+          <a class="bouton bouton--secondaire"
+             href="?page={{ page.next_page_number }}{% if parametres %}&{{ parametres }}{% endif %}">
+            Page suivante
+          </a>
+        {% endif %}
+      </nav>
+    {% endif %}
+
+  {% else %}
+    <div class="carte vide">
+      <p>Aucun dossier ne correspond à ces critères.</p>
+      <a class="bouton bouton--secondaire" href="{% url 'suivi:liste_dossiers' %}">
+        Réinitialiser les filtres
+      </a>
+    </div>
+  {% endif %}
+</div>

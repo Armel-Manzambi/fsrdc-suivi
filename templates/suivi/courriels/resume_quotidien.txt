@@ -1,0 +1,17 @@
+{% autoescape off %}Bonjour {{ utilisateur.nom_complet }},
+
+Au {{ aujourdhui|date:"d/m/Y" }}, {{ lignes|length }} dossier{{ lignes|length|pluralize }} de votre portefeuille demande{{ lignes|length|pluralize:",nt" }} une action.
+
+{% for ligne in lignes %}- [{{ ligne.projet }}] {{ ligne.reference }} — {{ ligne.statut }}
+  {{ ligne.intitule }}{% if ligne.expiration %}
+  Expiration : {{ ligne.expiration|date:"d/m/Y" }}{% endif %}{% if not ligne.responsable %}
+  Aucun responsable assigné.{% endif %}
+
+{% endfor %}
+Ces dossiers sont consultables dans l'application de suivi.
+
+---
+Message automatique du Fonds Social de la République Démocratique du Congo.
+Pour ne plus recevoir ces messages, décochez « recevoir les notifications »
+dans votre fiche utilisateur, ou demandez-le à l'administrateur.
+{% endautoescape %}

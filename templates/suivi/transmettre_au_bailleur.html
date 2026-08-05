@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+
+{% block titre %}
+  {% if numero > 1 %}Resoumettre au bailleur{% else %}Transmettre au bailleur{% endif %}
+{% endblock %}
+
+{% block contenu %}
+  <div class="carte carte--etroite">
+    <h1>
+      {% if numero > 1 %}
+        Resoumettre au bailleur (soumission n°{{ numero }})
+      {% else %}
+        Transmettre au bailleur
+      {% endif %}
+    </h1>
+
+    <p>
+      <strong>{{ dossier.reference }}</strong> — {{ dossier.intitule }}
+      ({{ dossier.projet.code }})
+    </p>
+
+    {% if precedente %}
+      <div class="message message--warning">
+        <p style="margin:0 0 0.4rem">
+          Soumission n°{{ precedente.numero }} rejetée le
+          {{ precedente.date_reaction|date:"d/m/Y" }}.
+        </p>
+        {% if precedente.motif_rejet %}
+          <p style="margin:0;font-size:0.9rem">
+            Motif : {{ precedente.motif_rejet }}
+          </p>
+        {% endif %}
+      </div>
+      <p class="aide">
+        Le cycle précédent est conservé dans l’historique du dossier. Le décompte
+        du délai de réaction du bailleur repart de zéro.
+      </p>
+    {% endif %}
+
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% for champ in formulaire %}
+        {% include 'partiels/champ.html' with champ=champ %}
+      {% endfor %}
+      <div class="actions">
+        <button type="submit" class="bouton bouton--principal">Enregistrer</button>
+        <a class="bouton bouton--secondaire" href="{% url 'suivi:detail_dossier' dossier.pk %}">
+          Annuler
+        </a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

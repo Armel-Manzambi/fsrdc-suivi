@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+
+{% block titre %}Utilisateurs{% endblock %}
+
+{% block contenu %}
+  <h1>Utilisateurs</h1>
+
+  <div class="actions">
+    <a class="bouton bouton--principal" href="{% url 'comptes:creation_utilisateur' %}">
+      Créer un compte
+    </a>
+  </div>
+
+  <div class="carte tableau-defilant">
+    <table class="tableau">
+      <caption>{{ paginator.count }} compte(s) enregistré(s).</caption>
+      <thead>
+        <tr>
+          <th scope="col">Nom complet</th>
+          <th scope="col">Adresse e-mail</th>
+          <th scope="col">Rôle</th>
+          <th scope="col">Projets</th>
+          <th scope="col">État</th>
+          <th scope="col">Dernière connexion</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for utilisateur in utilisateurs %}
+          <tr>
+            <td>{{ utilisateur.nom_complet }}</td>
+            <td>{{ utilisateur.email }}</td>
+            <td>{{ utilisateur.get_role_display }}</td>
+            <td>
+              {% if utilisateur.a_portee_totale %}
+                <span class="aide">Tous les projets</span>
+              {% else %}
+                {% for attribution in utilisateur.projets_attribues.all %}
+                  {{ attribution.projet.code }}{% if not forloop.last %}, {% endif %}
+                {% empty %}
+                  <span class="aide">Aucun</span>
+                {% endfor %}
+              {% endif %}
+            </td>
+            <td>
+              {% if utilisateur.is_active %}
+                Actif
+              {% else %}
+                <span class="etiquette etiquette--inactif">Désactivé</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if utilisateur.last_login %}
+                {{ utilisateur.last_login|date:"d/m/Y H:i" }}
+              {% else %}
+                <span class="aide">Jamais</span>
+              {% endif %}
+            </td>
+            <td>
+              <a href="{% url 'comptes:modification_utilisateur' utilisateur.pk %}">Modifier</a>
+              ·
+              <a href="{% url 'comptes:reinitialisation_mot_de_passe' utilisateur.pk %}">
+                Mot de passe
+              </a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7">Aucun compte enregistré.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if is_paginated %}
+    <nav aria-label="Pagination">
+      {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.previous_page_number }}">Page précédente</a>
+      {% endif %}
+      <span>Page {{ page_obj.number }} sur {{ paginator.num_pages }}</span>
+      {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}">Page suivante</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+{% endblock %}

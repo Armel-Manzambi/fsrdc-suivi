@@ -1,0 +1,19 @@
+{% autoescape off %}Bonjour,
+
+Le dossier suivant vient de passer en alerte :
+
+  Projet      : {{ dossier.projet.code }} — {{ dossier.projet.libelle }}
+  Référence   : {{ dossier.reference }}
+  Intitulé    : {{ dossier.intitule }}
+  Type        : {{ dossier.get_type_display }}
+  Statut      : {{ statut }}
+{% if dossier.date_expiration %}  Expiration  : {{ dossier.date_expiration|date:"d/m/Y" }}
+{% endif %}{% if dossier.responsable %}  Responsable : {{ dossier.responsable.nom_complet }}
+{% else %}  Responsable : AUCUN — ce dossier n'est assigné à personne.
+{% endif %}
+Une action est attendue. Le dossier est consultable dans l'application de suivi.
+
+---
+Message automatique du Fonds Social de la République Démocratique du Congo,
+envoyé le {{ aujourdhui|date:"d/m/Y" }}.
+{% endautoescape %}

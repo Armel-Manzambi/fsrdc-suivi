@@ -1,0 +1,165 @@
+{% extends 'base.html' %}
+
+{% block titre %}Tableau de bord{% endblock %}
+
+{% block contenu %}
+  <div class="barre-page">
+    <div>
+      <h1>Tableau de bord</h1>
+      <p class="compteur-resultats">Situation au {{ aujourdhui|date:"d/m/Y" }}</p>
+    </div>
+    {% if peut_ecrire %}
+      <a class="bouton bouton--principal" href="{% url 'suivi:creer_dossier' %}">Nouveau dossier</a>
+    {% endif %}
+  </div>
+
+  {% if indicateurs.en_alerte %}
+    <p class="bandeau-alerte">
+      {{ indicateurs.en_alerte }} dossier{{ indicateurs.en_alerte|pluralize }}
+      {{ indicateurs.en_alerte|pluralize:"demande,demandent" }} une action dès
+      aujourd’hui : à relancer, à évaluer, ou à corriger et resoumettre.
+    </p>
+  {% endif %}
+
+  <h2>Répartition par statut</h2>
+  <div class="indicateurs">
+    {% for compteur in indicateurs.repartition %}
+      <a class="indicateur {{ compteur.classe }}{% if not compteur.nombre %} indicateur--vide{% endif %}"
+         href="{% url 'suivi:liste_dossiers' %}?statut={{ compteur.statut }}">
+        <span class="indicateur__nombre">{{ compteur.nombre }}</span>
+        <span class="indicateur__libelle">{{ compteur.libelle }}</span>
+      </a>
+    {% endfor %}
+  </div>
+
+  <div class="colonnes">
+    <div>
+      <div class="carte">
+        <h2 style="margin-top:0">Répartition en volume</h2>
+        {% comment %}
+          Graphique en barres construit en HTML/CSS : aucune bibliothèque à
+          télécharger, ce qui sert directement la contrainte de bande passante
+          (§8). Le tableau sous-jacent reste lisible sans les couleurs.
+        {% endcomment %}
+        <table class="tableau graphique">
+          <caption class="sr-seulement">Nombre de dossiers par statut</caption>
+          <tbody>
+            {% for compteur in indicateurs.repartition %}
+              {% if compteur.nombre %}
+                <tr>
+                  <th scope="row" style="font-weight:500">{{ compteur.libelle }}</th>
+                  <td class="graphique__cellule">
+                    <span class="graphique__barre {{ compteur.classe }}"
+                          style="width: {{ compteur.proportion }}%"></span>
+                  </td>
+                  <td class="graphique__valeur">{{ compteur.nombre }}</td>
+                </tr>
+              {% endif %}
+            {% empty %}
+              <tr><td class="absent">Aucun dossier.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="carte">
+        <h2 style="margin-top:0">Répartition par projet</h2>
+        <div class="tableau-defilant">
+          <table class="tableau">
+            <thead>
+              <tr>
+                <th scope="col">Projet</th>
+                <th scope="col">Dossiers</th>
+                <th scope="col">En alerte</th>
+                <th scope="col">Rejetés au moins une fois</th>
+                <th scope="col">Validés</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for ligne in indicateurs.par_projet %}
+                <tr>
+                  <td><span class="code-projet">{{ ligne.code }}</span></td>
+                  <td>{{ ligne.dossiers }}</td>
+                  <td>{{ ligne.en_alerte }}</td>
+                  <td>{{ ligne.rejets }}</td>
+                  <td>{{ ligne.valides }}</td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="5" class="absent">Aucun dossier.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="carte">
+        <h2 style="margin-top:0">Indicateurs de performance</h2>
+        <dl class="definitions" style="font-size:0.92rem">
+          <div style="grid-template-columns:1fr auto">
+            <dt>Dossiers enregistrés</dt>
+            <dd><strong>{{ indicateurs.total }}</strong></dd>
+          </div>
+          <div style="grid-template-columns:1fr auto">
+            <dt>Dossiers en alerte</dt>
+            <dd><strong>{{ indicateurs.en_alerte }}</strong></dd>
+          </div>
+          <div style="grid-template-columns:1fr auto">
+            <dt>Délai moyen d’évaluation après expiration</dt>
+            <dd>
+              {% if indicateurs.delai_moyen_evaluation is not None %}
+                <strong>{{ indicateurs.delai_moyen_evaluation }}</strong> j
+              {% else %}<span class="absent">—</span>{% endif %}
+            </dd>
+          </div>
+          <div style="grid-template-columns:1fr auto">
+            <dt>Délai moyen de réaction du bailleur</dt>
+            <dd>
+              {% if indicateurs.delai_moyen_reaction is not None %}
+                <strong>{{ indicateurs.delai_moyen_reaction }}</strong> j
+              {% else %}<span class="absent">—</span>{% endif %}
+            </dd>
+          </div>
+          <div style="grid-template-columns:1fr auto">
+            <dt>Taux de dossiers validés</dt>
+            <dd>
+              {% if indicateurs.taux_validation is not None %}
+                <strong>{{ indicateurs.taux_validation }} %</strong>
+              {% else %}<span class="absent">—</span>{% endif %}
+            </dd>
+          </div>
+          <div style="grid-template-columns:1fr auto">
+            <dt>Dossiers rejetés au moins une fois</dt>
+            <dd><strong>{{ indicateurs.dossiers_avec_rejet }}</strong></dd>
+          </div>
+          <div style="grid-template-columns:1fr auto">
+            <dt>Soumissions par dossier transmis</dt>
+            <dd>
+              {% if indicateurs.soumissions_moyennes is not None %}
+                <strong>{{ indicateurs.soumissions_moyennes }}</strong>
+              {% else %}<span class="absent">—</span>{% endif %}
+            </dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="carte">
+        <h2 style="margin-top:0">Votre portée</h2>
+        {% if projets %}
+          <p style="margin:0">
+            {{ projets|length }} projet{{ projets|length|pluralize }} :
+            {% for projet in projets %}
+              <span class="code-projet">{{ projet.code }}</span>{% if not forloop.last %} {% endif %}
+            {% endfor %}
+          </p>
+        {% else %}
+          <p class="absent" style="margin:0">Aucun projet ne vous est attribué.</p>
+        {% endif %}
+        {% if not peut_ecrire %}
+          <p class="aide">Votre compte est en lecture seule.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endblock %}

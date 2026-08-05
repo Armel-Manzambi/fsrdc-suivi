@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+
+{% block titre %}Réinitialiser un mot de passe{% endblock %}
+
+{% block contenu %}
+  <div class="carte carte--etroite">
+    <h1>Réinitialiser le mot de passe</h1>
+
+    <p>
+      Compte concerné : <strong>{{ utilisateur_cible.nom_complet }}</strong>
+      ({{ utilisateur_cible.email }}).
+    </p>
+
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% for champ in form %}
+        {% include 'partiels/champ.html' with champ=champ %}
+      {% endfor %}
+      <div class="actions">
+        <button type="submit" class="bouton bouton--principal">Réinitialiser</button>
+        <a class="bouton bouton--secondaire" href="{% url 'comptes:liste_utilisateurs' %}">Annuler</a>
+      </div>
+    </form>
+
+    <p class="aide">
+      Communiquez ce mot de passe provisoire à l’utilisateur par un canal sûr
+      et demandez-lui de le changer dès sa prochaine connexion.
+    </p>
+  </div>
+{% endblock %}

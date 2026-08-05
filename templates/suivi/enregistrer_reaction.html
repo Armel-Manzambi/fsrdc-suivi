@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+
+{% block titre %}Réaction du bailleur{% endblock %}
+
+{% block contenu %}
+  <div class="carte carte--etroite">
+    <h1>Enregistrer la réaction du bailleur</h1>
+
+    <p>
+      <strong>{{ dossier.reference }}</strong> — {{ dossier.intitule }}
+      ({{ dossier.projet.code }})
+    </p>
+    <p class="aide">
+      Soumission n°{{ soumission.numero }}, envoyée le
+      {{ soumission.date_envoi|date:"d/m/Y" }}.
+    </p>
+
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% for champ in formulaire %}
+        {% include 'partiels/champ.html' with champ=champ %}
+      {% endfor %}
+      <p class="aide">
+        En cas de rejet, le motif est obligatoire : il sert de base à la
+        correction avant resoumission.
+      </p>
+      <div class="actions">
+        <button type="submit" class="bouton bouton--principal">Enregistrer</button>
+        <a class="bouton bouton--secondaire" href="{% url 'suivi:detail_dossier' dossier.pk %}">
+          Annuler
+        </a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

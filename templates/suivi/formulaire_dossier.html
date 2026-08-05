@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+
+{% block titre %}{{ titre }}{% endblock %}
+
+{% block contenu %}
+  <h1>{{ titre }}</h1>
+
+  {% if formulaire.non_field_errors %}
+    <div class="erreurs-formulaire" role="alert">
+      <ul>{% for erreur in formulaire.non_field_errors %}<li>{{ erreur }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% comment %}
+      Version affichée à l'ouverture : le serveur refuse l'enregistrement si le
+      dossier a changé entre-temps, plutôt que d'écraser le travail d'un
+      collègue (§7.2.2).
+    {% endcomment %}
+    {% if dossier %}
+      <input type="hidden" name="version" value="{{ dossier.version }}">
+    {% endif %}
+
+    <fieldset class="groupe-champs">
+      <legend>Identification</legend>
+      <div class="groupe-champs__grille">
+        {% include 'partiels/champ.html' with champ=formulaire.projet %}
+        {% include 'partiels/champ.html' with champ=formulaire.type %}
+        {% include 'partiels/champ.html' with champ=formulaire.reference %}
+        {% include 'partiels/champ.html' with champ=formulaire.responsable %}
+        <div class="pleine-largeur">
+          {% include 'partiels/champ.html' with champ=formulaire.intitule %}
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="groupe-champs">
+      <legend>Publication et évaluation</legend>
+      <div class="groupe-champs__grille">
+        {% include 'partiels/champ.html' with champ=formulaire.date_publication %}
+        {% include 'partiels/champ.html' with champ=formulaire.date_expiration %}
+        {% include 'partiels/champ.html' with champ=formulaire.date_fin_evaluation %}
+      </div>
+    </fieldset>
+
+    {% if dossier %}
+      <p class="aide" style="margin-bottom:1.1rem">
+        La transmission au bailleur, sa réaction et les resoumissions se
+        saisissent depuis la fiche du dossier, action par action, afin que
+        chaque cycle reste tracé.
+      </p>
+    {% endif %}
+
+    <fieldset class="groupe-champs">
+      <legend>Observations</legend>
+      {% include 'partiels/champ.html' with champ=formulaire.observations %}
+    </fieldset>
+
+    <div class="actions">
+      <button type="submit" class="bouton bouton--principal">Enregistrer</button>
+      {% if dossier %}
+        <a class="bouton bouton--secondaire" href="{% url 'suivi:detail_dossier' dossier.pk %}">Annuler</a>
+      {% else %}
+        <a class="bouton bouton--secondaire" href="{% url 'suivi:liste_dossiers' %}">Annuler</a>
+      {% endif %}
+    </div>
+  </form>
+{% endblock %}

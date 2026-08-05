@@ -1,0 +1,645 @@
+/*
+ * Identité visuelle FSRDC (§8) — sobriété institutionnelle.
+ * Bleu principal #1F4E9C, accents jaune #F5C400 et rouge #CE1021.
+ *
+ * Feuille unique, sans framework : la spec impose des pages légères,
+ * utilisables sur une liaison lente (§8).
+ */
+
+:root {
+  --bleu: #1F4E9C;
+  --bleu-fonce: #163a75;
+  --bleu-clair: #eaf0fa;
+  --jaune: #F5C400;
+  --rouge: #CE1021;
+
+  --texte: #1c1c1c;
+  --texte-discret: #5a5a5a;
+  --bordure: #d4d8de;
+  --fond: #f6f7f9;
+  --blanc: #ffffff;
+
+  /* Statuts (§5). Chaque statut a une teinte pleine (bordures, pastilles) et
+     un fond très clair (badges). Les teintes sont assombries par rapport aux
+     couleurs vives de l'Excel pour tenir le contraste AA avec du texte foncé,
+     tout en restant reconnaissables : rouge = relance, orange = évaluation,
+     jaune = expiration proche, bleu = bailleur, vert = validé, gris = neutre. */
+  --statut-a-relancer: #CE1021;
+  --statut-a-relancer-fond: #fdeef0;
+  --statut-a-evaluer: #b45309;
+  --statut-a-evaluer-fond: #fdf3e8;
+  --statut-a-transmettre: #9a3412;
+  --statut-a-transmettre-fond: #fdf0e9;
+  --statut-expire-bientot: #7a6000;
+  --statut-expire-bientot-fond: #fdf8e3;
+  --statut-attente-bailleur: #1F4E9C;
+  --statut-attente-bailleur-fond: #eaf0fa;
+  --statut-valide: #1e7b34;
+  --statut-valide-fond: #eaf6ed;
+  --statut-observations: #6b6206;
+  --statut-observations-fond: #f8f7e4;
+  --statut-rejete: #8c1420;
+  --statut-rejete-fond: #f7e9eb;
+  --statut-a-completer: #52525b;
+  --statut-a-completer-fond: #f2f3f5;
+  --statut-neutre: #5a5a5a;
+  --statut-neutre-fond: #f2f3f5;
+  /* Cycle de resoumission, absent de §5 mais présent dans l'outil en service :
+     saumon = rejeté (correction en cours), violet = à corriger et resoumettre. */
+  --statut-a-preciser: #7c5800;
+  --statut-a-preciser-fond: #fdf6e6;
+  --statut-a-resoumettre: #6b21a8;
+  --statut-a-resoumettre-fond: #f5edfb;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--texte);
+  background: var(--fond);
+}
+
+/* --- Accessibilité : focus toujours visible au clavier (§8) --- */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--jaune);
+  outline-offset: 2px;
+}
+
+.lien-evitement {
+  position: absolute;
+  left: -9999px;
+}
+.lien-evitement:focus {
+  left: 0;
+  top: 0;
+  z-index: 100;
+  padding: 0.75rem 1rem;
+  background: var(--jaune);
+  color: var(--texte);
+  font-weight: 600;
+}
+
+/* --- En-tête ---
+   Bandeau blanc : le logo institutionnel est composé en noir sur fond clair et
+   n'existe pas en version inversée. Le poser sur un aplat bleu le rendrait
+   illisible ; c'est aussi la disposition habituelle des sites d'institutions
+   publiques — identité en haut sur blanc, navigation colorée en dessous. */
+.entete {
+  background: var(--blanc);
+  border-bottom: 1px solid var(--bordure);
+}
+.entete__contenu {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0.7rem 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  justify-content: space-between;
+}
+.entete__identite { display: flex; align-items: center; gap: 0.9rem; }
+.entete__logo { display: flex; align-items: center; }
+.entete__logo img {
+  height: 48px;
+  width: auto;
+  display: block;
+}
+/* Nom de l'application, séparé du logo institutionnel par un filet : le logo
+   identifie le Fonds, ce texte identifie l'outil. */
+.entete__application {
+  margin: 0;
+  padding-left: 0.9rem;
+  border-left: 1px solid var(--bordure);
+  font-size: 0.85rem;
+  line-height: 1.25;
+  color: var(--texte-discret);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  /* Le repli sur deux lignes est obtenu par la largeur, pas par un <br> :
+     un saut de ligne collerait les mots pour un lecteur d'écran. */
+  max-width: 14rem;
+}
+.entete__utilisateur {
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  color: var(--texte-discret);
+}
+.entete__utilisateur a { color: var(--bleu-fonce); }
+.entete__utilisateur strong { color: var(--texte); font-weight: 600; }
+
+/* --- Navigation ---
+   La bande jaune sous la navigation reprend l'accent du drapeau national,
+   déjà présent dans le logo. */
+.navigation {
+  background: var(--bleu);
+  border-bottom: 3px solid var(--jaune);
+}
+.navigation ul {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.navigation a {
+  display: block;
+  padding: 0.6rem 0.9rem;
+  color: var(--blanc);
+  text-decoration: none;
+  font-size: 0.94rem;
+}
+.navigation a:hover { background: rgba(255, 255, 255, 0.12); }
+.navigation a[aria-current="page"] {
+  background: var(--fond);
+  color: var(--bleu-fonce);
+  font-weight: 600;
+}
+
+/* --- Contenu --- */
+.contenu {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+}
+h1 { font-size: 1.5rem; margin: 0 0 1rem; color: var(--bleu-fonce); }
+h2 { font-size: 1.15rem; margin: 1.75rem 0 0.75rem; color: var(--bleu-fonce); }
+
+.carte {
+  background: var(--blanc);
+  border: 1px solid var(--bordure);
+  border-radius: 4px;
+  padding: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+.carte--etroite { max-width: 27rem; margin-left: auto; margin-right: auto; }
+
+/* --- Messages --- */
+.messages { list-style: none; padding: 0; margin: 0 0 1.25rem; }
+.message {
+  padding: 0.75rem 1rem;
+  border-radius: 4px;
+  border-left: 4px solid var(--statut-neutre);
+  background: var(--blanc);
+  margin-bottom: 0.5rem;
+}
+.message--success { border-left-color: var(--statut-valide); background: #eef7f0; }
+.message--error   { border-left-color: var(--rouge);         background: #fdeef0; }
+.message--warning { border-left-color: var(--statut-a-evaluer); background: #fdf3e8; }
+.message--info    { border-left-color: var(--bleu);          background: var(--bleu-clair); }
+
+/* --- Formulaires --- */
+.champ { margin-bottom: 1rem; }
+.champ label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.92rem;
+  margin-bottom: 0.3rem;
+}
+.champ input[type="text"],
+.champ input[type="email"],
+.champ input[type="password"],
+.champ input[type="date"],
+.champ select,
+.champ textarea {
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  font-size: 1rem;
+  font-family: inherit;
+  border: 1px solid var(--bordure);
+  border-radius: 3px;
+  background: var(--blanc);
+}
+.champ ul { list-style: none; padding: 0; margin: 0.25rem 0 0; }
+.champ ul li { margin-bottom: 0.2rem; }
+.champ input[type="checkbox"] { margin-right: 0.4rem; }
+
+.aide {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--texte-discret);
+  margin-top: 0.3rem;
+}
+.erreur {
+  color: var(--rouge);
+  font-size: 0.88rem;
+  margin-top: 0.3rem;
+}
+.erreurs-formulaire {
+  border-left: 4px solid var(--rouge);
+  background: #fdeef0;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+.erreurs-formulaire ul { margin: 0; padding-left: 1.1rem; }
+
+/* --- Boutons --- */
+.bouton {
+  display: inline-block;
+  padding: 0.55rem 1.1rem;
+  font-size: 0.95rem;
+  font-family: inherit;
+  font-weight: 600;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  cursor: pointer;
+  text-decoration: none;
+}
+.bouton--principal { background: var(--bleu); color: var(--blanc); }
+.bouton--principal:hover { background: var(--bleu-fonce); }
+.bouton--secondaire {
+  background: var(--blanc);
+  color: var(--bleu-fonce);
+  border-color: var(--bleu);
+}
+.bouton--secondaire:hover { background: var(--bleu-clair); }
+.actions { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 1.25rem; }
+
+/* --- Tableaux --- */
+.tableau { width: 100%; border-collapse: collapse; background: var(--blanc); }
+.tableau caption { text-align: left; padding-bottom: 0.5rem; color: var(--texte-discret); font-size: 0.9rem; }
+.tableau th, .tableau td {
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--bordure);
+  font-size: 0.94rem;
+}
+.tableau th { background: var(--bleu-clair); color: var(--bleu-fonce); font-size: 0.88rem; }
+.tableau tbody tr:hover { background: #fafbfc; }
+.tableau-defilant { overflow-x: auto; }
+
+/* --- Étiquettes de rôle et de statut --- */
+.etiquette {
+  display: inline-block;
+  padding: 0.12rem 0.5rem;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px solid currentColor;
+}
+.etiquette--inactif { color: var(--texte-discret); }
+
+/* --- Pied de page --- */
+.pied {
+  border-top: 1px solid var(--bordure);
+  padding: 1rem 1.25rem;
+  font-size: 0.85rem;
+  color: var(--texte-discret);
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .entete__contenu { flex-direction: column; align-items: flex-start; }
+  .contenu { padding: 1rem 0.9rem 2rem; }
+}
+
+/* ==========================================================================
+   Étape 3 — écrans de suivi des dossiers.
+
+   Parti pris : densité d'information et lisibilité du statut en un coup
+   d'œil. Un chargé de passation ouvre cet écran pour répondre à une seule
+   question — « qu'est-ce qui demande une action aujourd'hui ? ». Le statut est
+   donc porté trois fois : couleur de bordure de ligne, pastille colorée, et
+   libellé écrit. La couleur seule ne suffirait pas (§8, accessibilité).
+   ========================================================================== */
+
+/* --- Barre de titre et de filtres --- */
+.barre-page {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.barre-page h1 { margin: 0; }
+.compteur-resultats { color: var(--texte-discret); font-size: 0.9rem; }
+
+.filtres {
+  background: var(--blanc);
+  border: 1px solid var(--bordure);
+  border-radius: 4px;
+  padding: 1rem 1.1rem 0.6rem;
+  margin-bottom: 1.1rem;
+}
+.filtres__grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem 1rem;
+}
+.filtres__grille .champ { margin-bottom: 0.4rem; }
+.filtres__grille label {
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--texte-discret);
+}
+.filtres__recherche { grid-column: 1 / -1; }
+.filtres__actions {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 0.4rem 0 0.7rem;
+}
+
+/* --- Tableau des dossiers --- */
+.tableau--dossiers td { vertical-align: top; }
+.tableau--dossiers tbody tr { border-left: 4px solid var(--statut-neutre); }
+.tableau--dossiers .reference {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tableau--dossiers .intitule a { color: var(--bleu-fonce); font-weight: 500; }
+.tableau--dossiers .date { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.code-projet {
+  display: inline-block;
+  padding: 0.05rem 0.4rem;
+  background: var(--bleu-clair);
+  color: var(--bleu-fonce);
+  border-radius: 3px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.ligne-archivee { opacity: 0.62; }
+.ligne-archivee .intitule a { font-style: italic; }
+
+/* En-têtes de colonne triables */
+.tri {
+  color: var(--bleu-fonce);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.tri:hover { text-decoration: underline; }
+.tri__fleche { font-size: 0.7rem; opacity: 0.75; }
+
+/* --- Badges de statut --- */
+.statut {
+  display: inline-block;
+  padding: 0.12rem 0.55rem;
+  border-radius: 11px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid;
+}
+.statut--a-relancer       { color: var(--statut-a-relancer);       background: var(--statut-a-relancer-fond); }
+.statut--a-evaluer        { color: var(--statut-a-evaluer);        background: var(--statut-a-evaluer-fond); }
+.statut--a-transmettre    { color: var(--statut-a-transmettre);    background: var(--statut-a-transmettre-fond); }
+.statut--expire-bientot   { color: var(--statut-expire-bientot);   background: var(--statut-expire-bientot-fond); }
+.statut--attente-bailleur { color: var(--statut-attente-bailleur); background: var(--statut-attente-bailleur-fond); }
+.statut--valide           { color: var(--statut-valide);           background: var(--statut-valide-fond); }
+.statut--observations     { color: var(--statut-observations);     background: var(--statut-observations-fond); }
+.statut--rejete           { color: var(--statut-rejete);           background: var(--statut-rejete-fond); }
+.statut--a-completer      { color: var(--statut-a-completer);      background: var(--statut-a-completer-fond); }
+.statut--neutre           { color: var(--statut-neutre);           background: var(--statut-neutre-fond); }
+
+/* Report de la couleur de statut sur la bordure gauche de la ligne : la liste
+   se lit alors en diagonale, sans parcourir la colonne « statut ». */
+tr.statut--a-relancer       { border-left-color: var(--statut-a-relancer); }
+tr.statut--a-evaluer        { border-left-color: var(--statut-a-evaluer); }
+tr.statut--a-transmettre    { border-left-color: var(--statut-a-transmettre); }
+tr.statut--expire-bientot   { border-left-color: var(--statut-expire-bientot); }
+tr.statut--attente-bailleur { border-left-color: var(--statut-attente-bailleur); }
+tr.statut--valide           { border-left-color: var(--statut-valide); }
+tr.statut--observations     { border-left-color: var(--statut-observations); }
+tr.statut--rejete           { border-left-color: var(--statut-rejete); }
+tr.statut--a-completer      { border-left-color: var(--statut-a-completer); }
+
+/* --- Tableau de bord : compteurs par statut --- */
+.indicateurs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+.indicateur {
+  background: var(--blanc);
+  border: 1px solid var(--bordure);
+  border-left: 4px solid var(--statut-neutre);
+  border-radius: 4px;
+  padding: 0.8rem 0.9rem;
+  text-decoration: none;
+  color: inherit;
+  display: block;
+}
+.indicateur:hover { background: #fafbfc; }
+.indicateur__nombre {
+  display: block;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.indicateur__libelle {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--texte-discret);
+  margin-top: 0.15rem;
+}
+.indicateur--vide { opacity: 0.5; }
+
+.bandeau-alerte {
+  background: var(--statut-a-relancer-fond);
+  border: 1px solid var(--statut-a-relancer);
+  border-left-width: 4px;
+  border-radius: 4px;
+  padding: 0.85rem 1rem;
+  margin-bottom: 1.25rem;
+  font-weight: 500;
+}
+
+/* --- Fiche dossier --- */
+.fiche__entete {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  align-items: baseline;
+  margin-bottom: 0.35rem;
+}
+.fiche__reference {
+  font-size: 0.95rem;
+  color: var(--texte-discret);
+  font-variant-numeric: tabular-nums;
+}
+.colonnes {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+@media (max-width: 900px) { .colonnes { grid-template-columns: 1fr; } }
+
+.definitions { margin: 0; }
+.definitions div {
+  display: grid;
+  grid-template-columns: 13rem 1fr;
+  gap: 0.5rem 1rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--bordure);
+}
+.definitions div:last-child { border-bottom: none; }
+.definitions dt { color: var(--texte-discret); font-size: 0.9rem; }
+.definitions dd { margin: 0; font-variant-numeric: tabular-nums; }
+.definitions .absent {
+  color: var(--texte-discret);
+  font-style: italic;
+  font-variant-numeric: normal;
+}
+@media (max-width: 560px) {
+  .definitions div { grid-template-columns: 1fr; gap: 0.1rem; }
+}
+
+/* --- Journal d'audit : chronologie --- */
+.chronologie { list-style: none; margin: 0; padding: 0; }
+.chronologie > li {
+  position: relative;
+  padding: 0 0 1rem 1.15rem;
+  border-left: 2px solid var(--bordure);
+}
+.chronologie > li:last-child { border-left-color: transparent; padding-bottom: 0; }
+.chronologie > li::before {
+  content: "";
+  position: absolute;
+  left: -0.34rem;
+  top: 0.35rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--bleu);
+}
+.chronologie__action { font-weight: 600; color: var(--bleu-fonce); font-size: 0.92rem; }
+.chronologie__meta { color: var(--texte-discret); font-size: 0.85rem; }
+.chronologie__ecarts {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0.5rem 0.65rem;
+  background: var(--fond);
+  border-radius: 3px;
+  font-size: 0.87rem;
+}
+.chronologie__ecarts li { padding: 0.1rem 0; }
+.valeur-avant { text-decoration: line-through; color: var(--texte-discret); }
+.valeur-apres { font-weight: 600; }
+
+/* --- États vides --- */
+.vide { text-align: center; padding: 2.5rem 1rem; color: var(--texte-discret); }
+.vide p { margin: 0 0 0.75rem; }
+
+/* --- Indicateur de chargement HTMX (§8 : états de chargement explicites) --- */
+.htmx-indicator {
+  opacity: 0;
+  transition: opacity 150ms;
+  font-size: 0.9rem;
+  color: var(--texte-discret);
+}
+.htmx-request .htmx-indicator,
+.htmx-request.htmx-indicator { opacity: 1; }
+.htmx-request .tableau { opacity: 0.55; transition: opacity 150ms; }
+
+/* --- Pagination --- */
+.pagination {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  padding: 1rem 0;
+  font-size: 0.92rem;
+}
+.pagination__position { color: var(--texte-discret); }
+
+/* --- Groupes de champs des formulaires longs --- */
+.groupe-champs {
+  border: 1px solid var(--bordure);
+  border-radius: 4px;
+  padding: 1rem 1.1rem 0.4rem;
+  margin-bottom: 1.1rem;
+  background: var(--blanc);
+}
+.groupe-champs legend {
+  padding: 0 0.4rem;
+  font-weight: 600;
+  color: var(--bleu-fonce);
+  font-size: 0.95rem;
+}
+.groupe-champs__grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0 1rem;
+}
+.pleine-largeur { grid-column: 1 / -1; }
+
+/* --- Logo de la page de connexion --- */
+.logo-connexion {
+  display: block;
+  width: 100%;
+  max-width: 15rem;
+  height: auto;
+  margin: 0 auto 1.25rem;
+}
+
+/* Sur écran étroit, le nom de l'application passerait sous le logo et
+   doublerait la hauteur de l'en-tête : on le masque, la barre de navigation
+   suffit à situer l'utilisateur. */
+@media (max-width: 640px) {
+  .entete__application { display: none; }
+  .entete__logo img { height: 40px; }
+}
+
+/* Statuts ajoutés avec le cycle de resoumission : saumon = rejeté (correction
+   en cours), violet = à corriger et resoumettre, gris = issue à préciser.
+   Codes couleur repris du classeur Excel en service. */
+.statut--a-preciser     { color: var(--statut-a-preciser);     background: var(--statut-a-preciser-fond); }
+.statut--a-resoumettre  { color: var(--statut-a-resoumettre);  background: var(--statut-a-resoumettre-fond); }
+tr.statut--a-preciser     { border-left-color: var(--statut-a-preciser); }
+tr.statut--a-resoumettre  { border-left-color: var(--statut-a-resoumettre); }
+
+/* --- Graphique de répartition ---
+   Barres en HTML/CSS plutôt qu'une bibliothèque de graphiques : rien à
+   télécharger, et le tableau sous-jacent reste lisible sans les couleurs (§8). */
+.graphique th { background: transparent; color: var(--texte); font-size: 0.9rem; }
+.graphique td, .graphique th { border-bottom: 1px solid var(--bordure); }
+.graphique__cellule { width: 55%; }
+.graphique__barre {
+  display: block;
+  height: 0.85rem;
+  border-radius: 2px;
+  min-width: 2px;
+  background: currentColor;
+}
+.graphique__valeur {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  width: 3rem;
+}
+
+/* Texte réservé aux lecteurs d'écran (légendes de tableaux, §8). */
+.sr-seulement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

@@ -1,0 +1,14 @@
+{% comment %}
+Rendu d'un champ de formulaire : libellé explicite, erreurs et texte d'aide
+associés au champ pour les lecteurs d'écran (§8, accessibilité).
+{% endcomment %}
+<div class="champ">
+  {{ champ.label_tag }}
+  {{ champ }}
+  {% if champ.help_text %}
+    <span class="aide">{{ champ.help_text }}</span>
+  {% endif %}
+  {% for erreur in champ.errors %}
+    <p class="erreur">{{ erreur }}</p>
+  {% endfor %}
+</div>

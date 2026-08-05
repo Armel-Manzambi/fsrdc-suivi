@@ -1,0 +1,19 @@
+{% comment %}
+En-tête de colonne triable. Bascule ascendant/descendant et conserve les
+filtres en cours. `aria-sort` renseigne les lecteurs d'écran (§8).
+{% endcomment %}
+{% if tri_actuel == cle %}
+  <a class="tri" aria-sort="ascending"
+     href="?tri=-{{ cle }}{% if parametres_tri %}&{{ parametres_tri }}{% endif %}">
+    {{ libelle }} <span class="tri__fleche" aria-hidden="true">▲</span>
+  </a>
+{% elif tri_actuel == '-'|add:cle %}
+  <a class="tri" aria-sort="descending"
+     href="?tri={{ cle }}{% if parametres_tri %}&{{ parametres_tri }}{% endif %}">
+    {{ libelle }} <span class="tri__fleche" aria-hidden="true">▼</span>
+  </a>
+{% else %}
+  <a class="tri" href="?tri={{ cle }}{% if parametres_tri %}&{{ parametres_tri }}{% endif %}">
+    {{ libelle }}
+  </a>
+{% endif %}

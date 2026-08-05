@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+
+{% block titre %}Page introuvable{% endblock %}
+
+{% block contenu %}
+  <div class="carte carte--etroite">
+    <h1>Page introuvable</h1>
+    <p>
+      Cette page n’existe pas, ou l’élément demandé ne fait pas partie des
+      projets qui vous sont attribués.
+    </p>
+    <div class="actions">
+      <a class="bouton bouton--principal" href="{% url 'suivi:tableau_de_bord' %}">
+        Retour au tableau de bord
+      </a>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+
+{% block titre %}Dossiers{% endblock %}
+
+{% block contenu %}
+  <div class="barre-page">
+    <h1>Dossiers</h1>
+    {% if peut_ecrire %}
+      <a class="bouton bouton--principal" href="{% url 'suivi:creer_dossier' %}">
+        Nouveau dossier
+      </a>
+    {% endif %}
+  </div>
+
+  {% comment %}
+    Le formulaire fonctionne sans JavaScript (méthode GET classique). HTMX ne
+    fait que remplacer le rechargement complet par la mise à jour du tableau —
+    amélioration progressive, jamais une dépendance (§8).
+  {% endcomment %}
+  <form class="filtres" method="get" role="search"
+        hx-get="{% url 'suivi:liste_dossiers' %}"
+        hx-target="#resultats"
+        hx-select="#resultats"
+        hx-swap="outerHTML"
+        hx-trigger="submit, change from:select, search delay:400ms from:input[type=search]"
+        hx-push-url="true"
+        hx-indicator="#chargement">
+    <div class="filtres__grille">
+      <div class="filtres__recherche">
+        {% include 'partiels/champ.html' with champ=formulaire.recherche %}
+      </div>
+      {% include 'partiels/champ.html' with champ=formulaire.projet %}
+      {% include 'partiels/champ.html' with champ=formulaire.type %}
+      {% include 'partiels/champ.html' with champ=formulaire.statut %}
+      {% include 'partiels/champ.html' with champ=formulaire.responsable %}
+      {% include 'partiels/champ.html' with champ=formulaire.du %}
+      {% include 'partiels/champ.html' with champ=formulaire.au %}
+    </div>
+
+    <div class="filtres__actions">
+      <button type="submit" class="bouton bouton--principal">Filtrer</button>
+      <a class="bouton bouton--secondaire" href="{% url 'suivi:liste_dossiers' %}">Réinitialiser</a>
+      <label>
+        {{ formulaire.archives }} <span>{{ formulaire.archives.label }}</span>
+      </label>
+      <span class="htmx-indicator" id="chargement" role="status">Chargement…</span>
+    </div>
+  </form>
+
+  {% include 'suivi/partiels/tableau_dossiers.html' %}
+{% endblock %}

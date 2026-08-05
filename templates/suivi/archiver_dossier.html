@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+
+{% block titre %}Archiver {{ dossier.reference }}{% endblock %}
+
+{% block contenu %}
+  <div class="carte carte--etroite">
+    <h1>Archiver ce dossier</h1>
+
+    <p>
+      <strong>{{ dossier.reference }}</strong> — {{ dossier.intitule }}
+      ({{ dossier.projet.code }})
+    </p>
+    <p class="aide">
+      Le dossier n’est jamais supprimé : il est retiré de la liste courante mais
+      reste consultable, avec son journal d’audit. Il peut être désarchivé.
+    </p>
+
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% include 'partiels/champ.html' with champ=formulaire.motif %}
+      <div class="actions">
+        <button type="submit" class="bouton bouton--principal">Archiver</button>
+        <a class="bouton bouton--secondaire" href="{% url 'suivi:detail_dossier' dossier.pk %}">
+          Annuler
+        </a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

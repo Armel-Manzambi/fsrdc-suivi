@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+
+{% block titre %}Compte temporairement verrouillé{% endblock %}
+
+{% block contenu %}
+  <div class="carte carte--etroite">
+    <h1>Trop de tentatives de connexion</h1>
+    <p>
+      Par sécurité, la connexion depuis ce poste a été bloquée après plusieurs
+      tentatives infructueuses.
+    </p>
+    <p>
+      Réessayez dans une heure, ou contactez l’administrateur de l’application
+      si vous avez oublié votre mot de passe.
+    </p>
+  </div>
+{% endblock %}

@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-fsrdc_suivi}
+      POSTGRES_USER: ${POSTGRES_USER:-fsrdc_suivi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fsrdc_suivi}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-fsrdc_suivi}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-fsrdc_suivi}
+    volumes:
+      - media_data:/app/media
+      - static_data:/app/staticfiles
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Envoi quotidien des alertes (§7.2.1). Service séparé du web : dupliquer ou
+  # redémarrer le web ne doit pas dupliquer ni interrompre les envois.
+  notifications:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-fsrdc_suivi}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-fsrdc_suivi}
+      TZ: Africa/Kinshasa
+    entrypoint: /app/docker/cron/entrypoint.sh
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  media_data:
+  static_data:

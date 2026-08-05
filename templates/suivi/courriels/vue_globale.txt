@@ -1,0 +1,19 @@
+{% autoescape off %}Vue globale au {{ aujourdhui|date:"d/m/Y" }}
+
+{{ lignes|length }} dossier{{ lignes|length|pluralize }} en alerte, tous projets confondus.
+{% regroup lignes by projet as par_projet %}
+{% for groupe in par_projet %}
+{{ groupe.grouper }} — {{ groupe.list|length }} dossier{{ groupe.list|length|pluralize }}
+{% for ligne in groupe.list %}  - {{ ligne.reference }} — {{ ligne.statut }}
+    {{ ligne.intitule }}
+    Responsable : {% if ligne.responsable %}{{ ligne.responsable }}{% else %}NON ASSIGNÉ{% endif %}
+{% endfor %}{% endfor %}
+{% if sans_responsable %}
+ATTENTION : {{ sans_responsable|length }} dossier{{ sans_responsable|length|pluralize }} en alerte
+{{ sans_responsable|length|pluralize:"n'a,n'ont" }} aucun responsable assigné. Personne n'est
+nommément prévenu pour {{ sans_responsable|length|pluralize:"ce dossier,ces dossiers" }}.
+{% for ligne in sans_responsable %}  - [{{ ligne.projet }}] {{ ligne.reference }} — {{ ligne.statut }}
+{% endfor %}{% endif %}
+---
+Message automatique du Fonds Social de la République Démocratique du Congo.
+{% endautoescape %}

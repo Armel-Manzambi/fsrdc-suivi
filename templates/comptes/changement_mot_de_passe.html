@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+
+{% block titre %}Changer mon mot de passe{% endblock %}
+
+{% block contenu %}
+  <div class="carte carte--etroite">
+    <h1>Changer mon mot de passe</h1>
+
+    {% if form.non_field_errors %}
+      <div class="erreurs-formulaire" role="alert">
+        <ul>
+          {% for erreur in form.non_field_errors %}<li>{{ erreur }}</li>{% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% for champ in form %}
+        {% include 'partiels/champ.html' with champ=champ %}
+      {% endfor %}
+      <div class="actions">
+        <button type="submit" class="bouton bouton--principal">Enregistrer</button>
+        <a class="bouton bouton--secondaire" href="{% url 'suivi:tableau_de_bord' %}">Annuler</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

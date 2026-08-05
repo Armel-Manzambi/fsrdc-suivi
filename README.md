@@ -1,0 +1,204 @@
+# Suivi des appels d'offres et offres d'emploi — FSRDC
+
+Application de suivi des appels d'offres, offres d'emploi et AMI du Fonds
+Social de la RDC, en remplacement du classeur Excel à macros. Voir `SPEC.md`
+pour le cahier des charges complet et `DECISIONS.md` pour les choix
+d'architecture et leur justification.
+
+**État d'avancement : étapes 1 à 4 et 7 livrées.**
+
+| Étape | État |
+|---|---|
+| 1. Socle, modèle de données, jeu de démonstration | livrée |
+| 2. Authentification, rôles, portée par projet, comptes | livrée |
+| 3. Dossiers, calcul du statut, filtres, journal d'audit | livrée |
+| 4. Tableau de bord : indicateurs, répartitions, graphique | livrée |
+| 5. Notifications par e-mail (résumé quotidien + alertes) | livrée |
+| 6. Pièces jointes, exports Excel et PDF | relances déjà en place |
+| 7. Import du classeur Excel existant | livrée |
+| 8. Déploiement, sauvegardes, documentation | à faire |
+
+> **Important** : l'analyse du classeur Excel en service a révélé un cycle
+> métier absent de la spécification écrite — un dossier rejeté par le bailleur
+> est corrigé puis **resoumis**, autant de fois que nécessaire. L'application
+> suit l'outil réel : 13 statuts, 3 types d'alerte, 4 délais paramétrables.
+> Voir `DECISIONS.md`.
+
+## Pile technique
+
+Django 5.2 + PostgreSQL + templates + HTMX (à venir à l'étape 3) + Argon2id
+pour les mots de passe. Voir `DECISIONS.md` pour la justification du choix.
+
+## Rôles et portée
+
+| Rôle | Portée | Droits |
+|---|---|---|
+| `ADMIN` | Tous les projets | Tout, plus la gestion des comptes, projets et paramètres. |
+| `COORDINATION` | Tous les projets | Lecture et écriture sur tous les dossiers, sans gestion des comptes. |
+| `PROJET` | Projets attribués | Lecture et écriture sur ses projets uniquement. |
+| `LECTEUR` | Projets attribués | Lecture seule et export. |
+
+Le filtrage par projet est appliqué **côté serveur**, dans les requêtes, via
+`comptes/permissions.py` — point de vérité unique. Aucune vue ne définit son
+propre filtre.
+
+## Prérequis
+
+- Docker et Docker Compose (déploiement recommandé), **ou**
+- Python 3.12+ et un serveur PostgreSQL local pour un développement sans Docker
+
+## Installation avec Docker Compose (recommandé)
+
+```bash
+cp .env.example .env
+# éditer .env : au minimum DJANGO_SECRET_KEY et POSTGRES_PASSWORD
+docker compose up --build
+```
+
+L'entrée du conteneur applique automatiquement les migrations et collecte les
+fichiers statiques avant de démarrer. Créer un compte administrateur :
+
+```bash
+docker compose exec web python manage.py createsuperuser
+```
+
+L'application est alors disponible sur `http://localhost:8000/admin/`.
+
+> Ce Dockerfile/docker-compose n'a pas encore été construit ni testé dans
+> l'environnement où le socle a été développé (pas de Docker disponible) —
+> à valider en priorité avant de poursuivre. Voir `DECISIONS.md`.
+
+## Installation sans Docker (développement local)
+
+```bash
+python -m venv .venv
+./.venv/Scripts/activate        # Windows
+pip install -r requirements.txt
+cp .env.example .env
+# éditer .env : DATABASE_URL doit pointer vers un PostgreSQL accessible, ex.
+# DATABASE_URL=postgres://fsrdc_suivi:motdepasse@localhost:5432/fsrdc_suivi
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
+```
+
+## Jeu de données de démonstration
+
+```bash
+python manage.py seed_demo
+```
+
+Crée 4 projets, 5 utilisateurs (un par rôle, portées sur différents projets)
+et 11 dossiers couvrant chaque statut de §5 — y compris les cas limites
+exacts (bornes de délai). Mot de passe unique affiché en fin de commande.
+**Ne jamais exécuter en production.**
+
+## Variables d'environnement
+
+Voir `.env.example` pour la liste complète et leur usage. Aucune valeur n'est
+codée en dur dans le projet — en particulier les délais métier (§6) ont une
+valeur de repli configurable, surchargeable par projet depuis l'admin
+(`Parametre`).
+
+## Calcul du statut
+
+Le statut d'un dossier n'est **jamais saisi ni stocké** : il est dérivé des
+dates, de la soumission courante et de la date du jour par
+`suivi/statuts.py:calculer_statut()`, une fonction pure à qui l'on passe la
+date de référence et les délais applicables. Liste, tableau de bord, exports et
+notifications appellent tous ce même code.
+
+Trois statuts déclenchent une alerte : **à relancer**, **à évaluer**, et
+**à corriger et resoumettre**.
+
+Les délais sont résolus par `ResolveurDelais` : valeur du projet si définie,
+sinon valeur globale, sinon valeur de configuration. Ils se règlent depuis
+l'administration, sans intervention technique :
+
+| Délai | Défaut |
+|---|---|
+| Après expiration, avant de lancer l'évaluation | 3 jours |
+| Relance du bailleur sans réaction | 14 jours |
+| Préavis d'alerte avant expiration | 3 jours |
+| Correction et resoumission après un rejet | 7 jours |
+
+## Cycle avec le bailleur
+
+Un dossier est transmis au bailleur (« soumission n°1 »). Si le bailleur
+rejette, on saisit le motif, on corrige le dossier, puis on **resoumet** :
+une soumission n°2 est créée et le décompte du délai de réaction repart de
+zéro. Chaque cycle reste consultable sur la fiche du dossier, avec son délai
+de réaction propre.
+
+## Notifications par e-mail
+
+C'est la raison d'être de l'application : **ne plus dépendre de l'ouverture
+d'un fichier pour découvrir une échéance.**
+
+Avec Docker Compose, le service `notifications` s'en charge automatiquement,
+chaque jour à l'heure définie par `HEURE_ENVOI_RESUME_QUOTIDIEN`. Hors Docker,
+planifier la commande :
+
+```bash
+python manage.py envoyer_notifications
+```
+
+Deux envois dans le même passage :
+
+- **notification immédiate** au responsable, au *passage* d'un dossier en
+  alerte — envoyée une seule fois par alerte, pas chaque jour ;
+- **résumé quotidien** à chaque utilisateur pour les dossiers de sa portée,
+  plus une **vue globale** à l'administrateur signalant en tête les dossiers en
+  alerte sans responsable assigné.
+
+Un dossier sans responsable joignable (compte désactivé, notifications
+refusées, ou aucun responsable) bascule sur les destinataires par défaut,
+réglables dans l'administration (`Paramètre` → « Destinataires par défaut ») ou
+via `NOTIFICATIONS_ADMIN_EMAIL_DEFAUT`.
+
+En développement, laisser `EMAIL_BACKEND` vide : les messages s'affichent dans
+la console au lieu d'être envoyés.
+
+## Import du classeur Excel existant
+
+```bash
+python manage.py importer_excel chemin/vers/classeur.xlsm --auteur admin@fondsocial.cd --simulation
+```
+
+`--simulation` produit le rapport (dossiers repris, lignes rejetées et motifs)
+**sans rien écrire** : à lancer systématiquement avant l'import réel, qu'on
+obtient en retirant l'option. `--importer-comptes` reprend aussi la feuille
+« Utilisateurs ».
+
+Les mots de passe du classeur, stockés en clair, ne sont **jamais** repris :
+les comptes sont créés sans mot de passe utilisable et l'administrateur les
+initialise depuis l'application.
+
+## Tests
+
+```bash
+python manage.py test
+```
+
+186 tests à ce stade :
+
+- `suivi/tests/test_statuts.py` — les treize statuts, **chaque borne exacte**
+  (veille, jour pile, lendemain de chaque seuil), la priorité entre branches,
+  le cycle de resoumission, et la surcharge des délais par projet ;
+- `comptes/tests/` — autorisation par rôle et par projet, tentatives de
+  contournement par accès direct à une URL (GET et POST), verrouillage des
+  connexions ;
+- `suivi/tests/test_vues_dossiers.py` — portée, filtres, contrôles de saisie,
+  cycle bailleur, journal d'audit et verrouillage optimiste ;
+- `suivi/tests/test_indicateurs.py` — indicateurs du tableau de bord et
+  garde-fou anti N+1 ;
+- `suivi/tests/test_import_excel.py` — import, analyse de l'historique en texte
+  libre, et chaque motif de rejet de ligne ;
+- `suivi/tests/test_notifications.py` — **sélection des destinataires** (§10),
+  détection du passage en alerte, et non-répétition des alertes déjà signalées ;
+- `suivi/tests/test_gabarits.py` — rend tous les écrans et échoue si de la
+  syntaxe de gabarit fuit dans le HTML.
+
+## Déploiement et sauvegardes
+
+À documenter à l'étape 8, une fois les fonctionnalités livrées.

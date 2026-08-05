@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+
+{% block titre %}Accès refusé{% endblock %}
+
+{% block contenu %}
+  <div class="carte carte--etroite">
+    <h1>Accès refusé</h1>
+    <p>
+      {% if exception %}{{ exception }}{% else %}
+        Vous n’avez pas les droits nécessaires pour accéder à cette page.
+      {% endif %}
+    </p>
+    <div class="actions">
+      <a class="bouton bouton--principal" href="{% url 'suivi:tableau_de_bord' %}">
+        Retour au tableau de bord
+      </a>
+    </div>
+  </div>
+{% endblock %}

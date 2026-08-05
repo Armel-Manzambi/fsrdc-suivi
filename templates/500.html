@@ -1,0 +1,28 @@
+{% load static %}<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Erreur technique — FSRDC</title>
+  <link rel="stylesheet" href="{% static 'css/fsrdc.css' %}">
+</head>
+<body>
+  {% comment %}
+    Ce gabarit n'étend pas base.html : en cas d'erreur 500, le contexte
+    (utilisateur, URL) peut ne pas être disponible.
+  {% endcomment %}
+  <main class="contenu">
+    <div class="carte carte--etroite">
+      <h1>Une erreur technique est survenue</h1>
+      <p>
+        L’opération n’a pas pu aboutir. Rien n’a été enregistré. Vous pouvez
+        réessayer ; si le problème persiste, signalez-le à l’administrateur de
+        l’application.
+      </p>
+      <div class="actions">
+        <a class="bouton bouton--principal" href="/">Retour à l’accueil</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

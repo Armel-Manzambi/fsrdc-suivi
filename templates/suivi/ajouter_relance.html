@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+
+{% block titre %}Enregistrer une relance{% endblock %}
+
+{% block contenu %}
+  <div class="carte carte--etroite">
+    <h1>Enregistrer une relance</h1>
+
+    <p>
+      <strong>{{ dossier.reference }}</strong> — {{ dossier.intitule }}
+      ({{ dossier.projet.code }})
+    </p>
+    <p class="aide">
+      Tracer chaque relance permet de démontrer la diligence du Fonds en cas de
+      contestation de délai par le bailleur.
+    </p>
+
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% for champ in formulaire %}
+        {% include 'partiels/champ.html' with champ=champ %}
+      {% endfor %}
+      <div class="actions">
+        <button type="submit" class="bouton bouton--principal">Enregistrer</button>
+        <a class="bouton bouton--secondaire" href="{% url 'suivi:detail_dossier' dossier.pk %}">
+          Annuler
+        </a>
+      </div>
+    </form>
+  </div>
+{% endblock %}
