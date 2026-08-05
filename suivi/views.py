@@ -13,12 +13,12 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, Q
-from django.http import FileResponse, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from comptes import permissions
-from suivi import audit, exports, selecteurs, site_public
+from suivi import audit, exports, saisie_guidee, selecteurs, site_public
 from suivi.audit import ModificationConcurrente
 from suivi.forms import (
     ArchivageForm,
@@ -258,6 +258,132 @@ def creer_dossier(request):
         'suivi/formulaire_dossier.html',
         {'formulaire': formulaire, 'titre': 'Nouveau dossier'},
     )
+
+
+@login_required
+def creer_dossier_guide(request, etape='projet'):
+    """
+    Création guidée pas à pas (§7.1).
+
+    Chaque étape ne valide que ses propres champs ; la création finale rejoue le
+    formulaire complet, de sorte que les contrôles croisés s'appliquent quoi
+    qu'il arrive — y compris si l'utilisateur revient en arrière ou trafique la
+    session.
+    """
+    if not permissions.peut_ecrire(request.user):
+        raise PermissionDenied(
+            'Votre compte est en lecture seule : vous ne pouvez pas créer de dossier.'
+        )
+
+    if etape not in saisie_guidee.NOMS_ETAPES:
+        raise Http404
+
+    if not saisie_guidee.etape_accessible(request.session, etape):
+        messages.info(request, 'Reprenons depuis le début : la saisie était incomplète.')
+        return redirect('suivi:creer_dossier_guide', etape='projet')
+
+    classe = saisie_guidee.formulaire_de_letape(etape)
+    arguments = {'utilisateur': request.user} if etape == 'projet' else {}
+
+    if request.method == 'POST':
+        formulaire = classe(request.POST, **arguments)
+        if formulaire.is_valid():
+            saisie_guidee.enregistrer_etape(request.session, etape, formulaire.cleaned_data)
+            suivante = saisie_guidee.etape_suivante(etape)
+            if suivante:
+                return redirect('suivi:creer_dossier_guide', etape=suivante)
+            return redirect('suivi:creer_dossier_guide_recapitulatif')
+    else:
+        formulaire = classe(
+            initial=saisie_guidee.donnees_accumulees(request.session), **arguments
+        )
+
+    return render(
+        request,
+        'suivi/saisie_guidee.html',
+        {
+            'formulaire': formulaire,
+            'etape': etape,
+            'numero': saisie_guidee.numero_de_letape(etape),
+            'total': len(saisie_guidee.ETAPES),
+            'etapes': saisie_guidee.ETAPES,
+            'progression': saisie_guidee.progression(request.session),
+            'precedente': saisie_guidee.etape_precedente(etape),
+        },
+    )
+
+
+@login_required
+def creer_dossier_guide_recapitulatif(request):
+    """
+    Dernière étape : montrer ce qui va être enregistré, puis créer.
+
+    Le formulaire complet est reconstruit à partir de la session et validé
+    intégralement. Une erreur détectée ici (référence déjà prise, expiration
+    antérieure à la publication) renvoie vers l'étape concernée plutôt que
+    d'afficher un message sans issue.
+    """
+    if not permissions.peut_ecrire(request.user):
+        raise PermissionDenied('Votre compte est en lecture seule.')
+
+    donnees = saisie_guidee.donnees_accumulees(request.session)
+    if not saisie_guidee.etape_accessible(request.session, saisie_guidee.NOMS_ETAPES[-1]):
+        return redirect('suivi:creer_dossier_guide', etape='projet')
+
+    formulaire = DossierForm(donnees, utilisateur=request.user)
+    valide = formulaire.is_valid()
+
+    if request.method == 'POST' and valide:
+        with transaction.atomic():
+            dossier = formulaire.save(commit=False)
+            dossier.auteur = request.user
+            dossier.save()
+            audit.enregistrer_creation(dossier, request.user)
+        saisie_guidee.effacer(request.session)
+        messages.success(request, f'Le dossier {dossier.reference} a été créé.')
+        return redirect('suivi:detail_dossier', pk=dossier.pk)
+
+    # Rattache chaque erreur à l'étape où le champ se saisit, pour proposer un
+    # retour direct plutôt qu'un message sans action possible.
+    champs_par_etape = {
+        nom: list(classe(utilisateur=request.user).fields if nom == 'projet' else classe().fields)
+        for nom, _, classe in saisie_guidee.ETAPES
+    }
+    erreurs = []
+    for champ, messages_erreur in formulaire.errors.items():
+        etape_concernee = next(
+            (nom for nom, champs in champs_par_etape.items() if champ in champs), 'projet'
+        )
+        erreurs.append({
+            'libelle': formulaire.fields[champ].label if champ in formulaire.fields else champ,
+            'messages': messages_erreur,
+            'etape': etape_concernee,
+        })
+
+    return render(
+        request,
+        'suivi/saisie_guidee_recapitulatif.html',
+        {
+            'formulaire': formulaire,
+            'valide': valide,
+            'erreurs': erreurs,
+            # Le récapitulatif doit se lire comme la fiche du dossier : le type
+            # y figure sous son libellé, pas sous son code technique.
+            'type_libelle': dict(Dossier.Type.choices).get(
+                formulaire.cleaned_data.get('type') if hasattr(formulaire, 'cleaned_data') else None
+            ),
+            'etapes': saisie_guidee.ETAPES,
+            'progression': saisie_guidee.progression(request.session),
+            'total': len(saisie_guidee.ETAPES),
+        },
+    )
+
+
+@login_required
+def abandonner_saisie_guidee(request):
+    saisie_guidee.effacer(request.session)
+    messages.info(request, 'La saisie guidée a été abandonnée.')
+    return redirect('suivi:liste_dossiers')
 
 
 @login_required

@@ -103,6 +103,17 @@ codée en dur dans le projet — en particulier les délais métier (§6) ont un
 valeur de repli configurable, surchargeable par projet depuis l'admin
 (`Parametre`).
 
+## Créer un dossier
+
+Deux parcours, au choix :
+
+- **Saisie guidée** (bouton « Nouveau dossier ») : quatre étapes courtes suivies
+  d'une vérification avant création. Conçue pour la création occasionnelle.
+- **Formulaire complet** : un seul écran, pour qui connaît l'outil.
+
+Les deux appliquent exactement les mêmes contrôles : la saisie guidée rejoue le
+formulaire complet au moment de créer.
+
 ## Gestion des projets
 
 **Administration → Projets** (réservé au rôle `ADMIN`) : créer un projet,
@@ -229,7 +240,7 @@ initialise depuis l'application.
 python manage.py test
 ```
 
-272 tests à ce stade :
+319 tests à ce stade :
 
 - `suivi/tests/test_statuts.py` — les treize statuts, **chaque borne exacte**
   (veille, jour pile, lendemain de chaque seuil), la priorité entre branches,
@@ -253,6 +264,8 @@ python manage.py test
   simulée) : déduplication, conversion de fuseau, divergences, panne réseau ;
 - `suivi/tests/test_projets.py` — gestion des projets et de leurs délais, et
   refus pour les rôles non administrateurs ;
+- `suivi/tests/test_saisie_guidee.py` — parcours guidé, retour en arrière, et
+  contrôles croisés rejoués à la création même si la session est modifiée ;
 - `suivi/tests/test_gabarits.py` — rend tous les écrans et échoue si de la
   syntaxe de gabarit fuit dans le HTML.
 

@@ -1,0 +1,28 @@
+{% comment %}
+Fil d'Ariane de la saisie guidée : où l'on en est, et ce qui reste.
+Sans repère de progression, un parcours en plusieurs écrans donne le sentiment
+de ne pas savoir combien de temps il va durer.
+
+`numero` est le rang de l'étape courante (celui de la vérification vaut
+total + 1) : comparer les rangs suffit à distinguer fait / en cours / à venir.
+{% endcomment %}
+<ol class="fil-etapes">
+  {% for cle, libelle, classe in etapes %}
+    <li class="fil-etapes__etape
+               {% if forloop.counter == numero %}fil-etapes__etape--courante
+               {% elif forloop.counter < numero %}fil-etapes__etape--faite{% endif %}"
+        {% if forloop.counter == numero %}aria-current="step"{% endif %}>
+      <span class="fil-etapes__numero" aria-hidden="true">
+        {% if forloop.counter < numero %}✓{% else %}{{ forloop.counter }}{% endif %}
+      </span>
+      <span class="fil-etapes__libelle">{{ libelle }}</span>
+    </li>
+  {% endfor %}
+  {% with dernier=etapes|length|add:1 %}
+    <li class="fil-etapes__etape {% if dernier == numero %}fil-etapes__etape--courante{% endif %}"
+        {% if dernier == numero %}aria-current="step"{% endif %}>
+      <span class="fil-etapes__numero" aria-hidden="true">{{ dernier }}</span>
+      <span class="fil-etapes__libelle">Vérification</span>
+    </li>
+  {% endwith %}
+</ol>

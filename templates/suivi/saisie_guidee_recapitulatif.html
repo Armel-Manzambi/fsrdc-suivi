@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+
+{% block titre %}Nouveau dossier — vérification{% endblock %}
+
+{% block contenu %}
+  <h1>Nouveau dossier</h1>
+
+  {% include 'suivi/partiels/fil_etapes.html' with numero=total|add:1 %}
+
+  <div class="carte carte--etroite">
+    <p class="compteur-resultats" style="margin-top:0">
+      Étape {{ total|add:1 }} sur {{ total|add:1 }} — vérification avant création
+    </p>
+
+    {% if erreurs %}
+      <div class="erreurs-formulaire" role="alert">
+        <p style="margin-top:0"><strong>Le dossier ne peut pas être créé en l’état :</strong></p>
+        <ul>
+          {% for erreur in erreurs %}
+            <li>
+              {{ erreur.libelle }} —
+              {% for message in erreur.messages %}{{ message }} {% endfor %}
+              <a href="{% url 'suivi:creer_dossier_guide' etape=erreur.etape %}">Corriger</a>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    <dl class="definitions">
+      <div>
+        <dt>Projet</dt>
+        <dd>
+          {% if formulaire.cleaned_data.projet %}
+            <span class="code-projet">{{ formulaire.cleaned_data.projet.code }}</span>
+            {{ formulaire.cleaned_data.projet.libelle }}
+          {% else %}<span class="absent">Non renseigné</span>{% endif %}
+        </dd>
+      </div>
+      <div>
+        <dt>Type</dt>
+        <dd>{% if type_libelle %}{{ type_libelle }}{% else %}<span class="absent">—</span>{% endif %}</dd>
+      </div>
+      <div>
+        <dt>Référence</dt>
+        <dd>{{ formulaire.cleaned_data.reference|default:"—" }}</dd>
+      </div>
+      <div>
+        <dt>Intitulé</dt>
+        <dd>{{ formulaire.cleaned_data.intitule|default:"—" }}</dd>
+      </div>
+      <div>
+        <dt>Publication</dt>
+        <dd>
+          {% if formulaire.cleaned_data.date_publication %}
+            {{ formulaire.cleaned_data.date_publication|date:"d/m/Y" }}
+          {% else %}<span class="absent">Non renseignée</span>{% endif %}
+        </dd>
+      </div>
+      <div>
+        <dt>Expiration</dt>
+        <dd>
+          {% if formulaire.cleaned_data.date_expiration %}
+            {{ formulaire.cleaned_data.date_expiration|date:"d/m/Y" }}
+          {% else %}
+            <span class="absent">Non renseignée — le dossier restera « à compléter »</span>
+          {% endif %}
+        </dd>
+      </div>
+      <div>
+        <dt>Responsable</dt>
+        <dd>
+          {% if formulaire.cleaned_data.responsable %}
+            {{ formulaire.cleaned_data.responsable.nom_complet }}
+          {% else %}
+            <span class="absent">Non assigné — les alertes iront aux destinataires par défaut</span>
+          {% endif %}
+        </dd>
+      </div>
+      {% if formulaire.cleaned_data.observations %}
+        <div>
+          <dt>Observations</dt>
+          <dd style="white-space:pre-wrap">{{ formulaire.cleaned_data.observations }}</dd>
+        </div>
+      {% endif %}
+    </dl>
+
+    <form method="post">
+      {% csrf_token %}
+      <div class="actions">
+        <button type="submit" class="bouton bouton--principal" {% if not valide %}disabled{% endif %}>
+          Créer le dossier
+        </button>
+        <a class="bouton bouton--secondaire"
+           href="{% url 'suivi:creer_dossier_guide' etape='suivi' %}">Revenir</a>
+      </div>
+    </form>
+  </div>
+
+  <p class="aide" style="text-align:center">
+    <a href="{% url 'suivi:abandonner_saisie_guidee' %}">Abandonner la saisie</a>
+  </p>
+{% endblock %}

@@ -746,3 +746,47 @@ La Coordination écrit sur tous les dossiers mais ne gère ni les comptes ni les
 projets (§3). Créer un projet revient à créer une portée d'accès : c'est une
 décision d'administration, pas de gestion courante. Les tests vérifient le refus
 en GET **et** en POST.
+
+## Saisie guidée pas à pas
+
+§7.1 demande une « saisie guidée pas à pas pour la création rapide ». Elle
+**s'ajoute** au formulaire complet plutôt que de le remplacer : un agent qui
+connaît l'outil saisit plus vite sur un écran unique, et le parcours guidé
+propose un lien direct vers ce formulaire à chaque étape.
+
+### Quatre étapes, puis une vérification
+
+Projet et type · Identification · Dates · Suivi · Vérification. Le découpage
+suit les questions que se pose l'agent, pas la structure de la table : les deux
+dates qui déterminent les alertes forment une étape à elles seules, avec en
+aide la conséquence de les laisser vides (« le dossier restera à compléter et
+ne déclenchera aucune alerte d'échéance »).
+
+### La validation finale rejoue le formulaire complet
+
+C'est le point de sûreté du dispositif. Chaque étape ne valide que ses propres
+champs — sans quoi on ne pourrait pas avancer — mais l'écran de vérification
+reconstruit un `DossierForm` complet à partir de la session et le valide
+intégralement.
+
+Conséquence : les contrôles croisés de §7.1 (expiration postérieure à la
+publication, référence unique par projet, dates non aberrantes) et la
+restriction de portée s'appliquent quoi qu'il arrive, y compris si l'utilisateur
+revient en arrière ou modifie directement la session. Un test le vérifie en
+écrivant un projet hors portée dans la session d'un référent.
+
+Les erreurs détectées à la vérification sont rattachées à l'étape où le champ
+se saisit, avec un lien « Corriger » : un message d'erreur sans action possible
+sur un écran de fin de parcours est une impasse.
+
+### Session plutôt que champs cachés
+
+Les valeurs partielles transitent par la session, sérialisées en JSON simple
+(identifiants pour les objets, ISO pour les dates). Des champs cachés
+reportés d'écran en écran auraient été plus simples à écrire, mais exposeraient
+toute la saisie dans le HTML et grossiraient à chaque étape — contraire à
+l'exigence de légèreté de §8.
+
+Le parcours n'est accessible qu'aux rôles autorisés à créer, et une étape
+tardive atteinte directement par l'URL avec une session vide renvoie au début
+plutôt que d'afficher un formulaire final incomplet.

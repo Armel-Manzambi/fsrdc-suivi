@@ -687,3 +687,45 @@ tr.statut--a-resoumettre  { border-left-color: var(--statut-a-resoumettre); }
   text-align: center;
   vertical-align: 1px;
 }
+
+/* --- Fil d'étapes de la saisie guidée --- */
+.fil-etapes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.4rem;
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+}
+.fil-etapes__etape {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+  color: var(--texte-discret);
+}
+.fil-etapes__numero {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  border: 1px solid var(--bordure);
+  background: var(--blanc);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.fil-etapes__etape--courante { color: var(--bleu-fonce); font-weight: 600; }
+.fil-etapes__etape--courante .fil-etapes__numero {
+  background: var(--bleu);
+  border-color: var(--bleu);
+  color: var(--blanc);
+}
+.fil-etapes__etape--faite .fil-etapes__numero {
+  background: var(--statut-valide);
+  border-color: var(--statut-valide);
+  color: var(--blanc);
+}
+
+.bouton[disabled] { opacity: 0.5; cursor: not-allowed; }

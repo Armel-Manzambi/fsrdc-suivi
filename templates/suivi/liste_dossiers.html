@@ -19,7 +19,10 @@
         Exporter en PDF
       </a>
       {% if peut_ecrire %}
-        <a class="bouton bouton--principal" href="{% url 'suivi:creer_dossier' %}">
+        <a class="bouton bouton--secondaire" href="{% url 'suivi:creer_dossier' %}">
+          Formulaire complet
+        </a>
+        <a class="bouton bouton--principal" href="{% url 'suivi:creer_dossier_guide_debut' %}">
           Nouveau dossier
         </a>
       {% endif %}
