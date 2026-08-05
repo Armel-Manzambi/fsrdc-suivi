@@ -151,7 +151,8 @@ class VueTableauDeBordTests(TestCase):
             creer_soumission(dossier, self.admin, timezone.localdate() - jours(5))
 
         self.client.force_login(self.admin)
-        # Session, utilisateur, portée, dossiers, soumissions, paramètres :
-        # le total ne doit pas croître avec le nombre de dossiers.
-        with self.assertNumQueries(6):
+        # Session, utilisateur, portée, dossiers, soumissions, paramètres, et
+        # le compteur d'offres à rattacher affiché dans la navigation.
+        # Le total ne doit pas croître avec le nombre de dossiers.
+        with self.assertNumQueries(7):
             self.client.get(reverse('suivi:tableau_de_bord'))

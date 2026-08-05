@@ -670,3 +670,20 @@ tr.statut--a-resoumettre  { border-left-color: var(--statut-a-resoumettre); }
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* Pastille de la navigation : nombre d'offres publiées en attente de
+   rattachement. Sans ce rappel permanent, l'écran ne serait consulté que par
+   ceux qui y pensent. */
+.pastille {
+  display: inline-block;
+  min-width: 1.15rem;
+  padding: 0 0.3rem;
+  margin-left: 0.2rem;
+  border-radius: 10px;
+  background: var(--jaune);
+  color: var(--texte);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+  vertical-align: 1px;
+}

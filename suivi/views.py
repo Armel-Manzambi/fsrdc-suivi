@@ -6,6 +6,7 @@ construit son propre filtre par projet (§3). Un dossier hors portée renvoie
 404, jamais 403.
 """
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -16,7 +17,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from comptes import permissions
-from suivi import audit, exports, selecteurs
+from suivi import audit, exports, selecteurs, site_public
 from suivi.audit import ModificationConcurrente
 from suivi.forms import (
     ArchivageForm,
@@ -28,7 +29,7 @@ from suivi.forms import (
     TransmissionForm,
 )
 from suivi.indicateurs import calculer_indicateurs
-from suivi.models import Dossier, PieceJointe
+from suivi.models import Dossier, OffreDetectee, PieceJointe
 from suivi.statuts import ResolveurDelais, calculer_statut
 
 DOSSIERS_PAR_PAGE = 25
@@ -447,6 +448,117 @@ def enregistrer_reaction(request, pk):
         'suivi/enregistrer_reaction.html',
         {'formulaire': formulaire, 'dossier': dossier, 'soumission': soumission},
     )
+
+
+@login_required
+def offres_detectees(request):
+    """
+    Offres publiées sur le site et pas encore rattachées à un dossier.
+
+    Écran réservé aux rôles pouvant écrire : rattacher revient à créer un
+    dossier. Les divergences constatées après rattachement sont listées à part.
+    """
+    if not permissions.peut_ecrire(request.user):
+        raise PermissionDenied(
+            'Le rattachement des offres publiées est réservé aux comptes '
+            'autorisés à créer des dossiers.'
+        )
+
+    return render(
+        request,
+        'suivi/offres_detectees.html',
+        {
+            'offres': site_public.offres_a_rattacher(),
+            'divergences': site_public.divergences_en_cours(),
+            'url_site': settings.SITE_PUBLIC_URL_CARRIERES,
+        },
+    )
+
+
+@login_required
+def rattacher_offre(request, pk):
+    """
+    Crée un dossier à partir d'une offre détectée.
+
+    Le formulaire est pré-rempli avec ce que le site fournit ; l'agent complète
+    le projet et la référence, que le site ne connaît pas.
+    """
+    if not permissions.peut_ecrire(request.user):
+        raise PermissionDenied('Vous ne pouvez pas créer de dossier.')
+
+    offre = get_object_or_404(
+        OffreDetectee, pk=pk, etat=OffreDetectee.Etat.NOUVELLE
+    )
+
+    if request.method == 'POST':
+        formulaire = DossierForm(request.POST, utilisateur=request.user)
+        if formulaire.is_valid():
+            with transaction.atomic():
+                dossier = formulaire.save(commit=False)
+                dossier.auteur = request.user
+                dossier.save()
+                audit.enregistrer_creation(dossier, request.user)
+
+                offre.etat = OffreDetectee.Etat.RATTACHEE
+                offre.dossier = dossier
+                offre.divergence = ''
+                offre.save(update_fields=['etat', 'dossier', 'divergence'])
+
+            messages.success(
+                request,
+                f'Le dossier {dossier.reference} a été créé à partir de l’offre publiée.',
+            )
+            return redirect('suivi:detail_dossier', pk=dossier.pk)
+    else:
+        # Pré-remplissage : tout ce que le site fournit. Le projet et la
+        # référence restent à saisir — ils n'existent pas côté site.
+        description = offre.description.strip()
+        if len(description) > 2000:
+            description = description[:2000] + '…'
+        observations = '\n\n'.join(filter(None, [
+            f'Offre publiée sur le site le '
+            f'{offre.date_publication:%d/%m/%Y}.' if offre.date_publication else '',
+            f'Lieu : {offre.lieu}' if offre.lieu else '',
+            description,
+        ]))
+        formulaire = DossierForm(
+            utilisateur=request.user,
+            initial={
+                'type': offre.type_dossier_suggere,
+                'intitule': offre.titre[:255],
+                'date_publication': offre.date_publication,
+                'date_expiration': offre.date_expiration,
+                'observations': observations,
+            },
+        )
+
+    return render(
+        request,
+        'suivi/rattacher_offre.html',
+        {'formulaire': formulaire, 'offre': offre, 'titre': 'Rattacher une offre publiée'},
+    )
+
+
+@login_required
+def ignorer_offre(request, pk):
+    """
+    Écarte une offre détectée : republication, doublon, offre d'un partenaire…
+
+    L'offre n'est pas supprimée — elle serait redétectée au passage suivant, et
+    la trace de la décision serait perdue.
+    """
+    if not permissions.peut_ecrire(request.user):
+        raise PermissionDenied('Vous ne pouvez pas modifier les offres détectées.')
+
+    offre = get_object_or_404(OffreDetectee, pk=pk)
+
+    if request.method == 'POST':
+        offre.etat = OffreDetectee.Etat.IGNOREE
+        offre.motif_ignoree = (request.POST.get('motif') or '').strip()[:255]
+        offre.save(update_fields=['etat', 'motif_ignoree'])
+        messages.success(request, 'Cette offre ne sera plus proposée au rattachement.')
+
+    return redirect('suivi:offres_detectees')
 
 
 @login_required

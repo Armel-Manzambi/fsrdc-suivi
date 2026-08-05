@@ -260,6 +260,80 @@ class EvenementDossier(models.Model):
         return f'{self.get_type_evenement_display()} — {self.dossier} — {self.horodatage:%d/%m/%Y %H:%M}'
 
 
+class OffreDetectee(models.Model):
+    """
+    Offre publiée sur le site institutionnel, détectée automatiquement.
+
+    Le site expose les offres publiées via une API, mais **sans le projet ni la
+    référence interne** — deux informations obligatoires côté suivi. Une
+    création automatique de dossier supposerait donc de les inventer, ce qui est
+    exclu dans un outil de passation de marchés.
+
+    Les détections attendent donc un rattachement humain : l'agent choisit le
+    projet et saisit la référence, le reste est pré-rempli. Rien n'échappe au
+    suivi, rien de faux n'y entre.
+    """
+
+    class Source(models.TextChoices):
+        OFFRE_EMPLOI = 'JOB_OFFERS', 'Offres d’emploi du site'
+        APPEL_OFFRES = 'TENDERS', 'Appels d’offres du site'
+
+    class Etat(models.TextChoices):
+        NOUVELLE = 'NOUVELLE', 'À rattacher'
+        RATTACHEE = 'RATTACHEE', 'Rattachée à un dossier'
+        IGNOREE = 'IGNOREE', 'Ignorée'
+
+    source = models.CharField('source', max_length=20, choices=Source.choices)
+    identifiant_externe = models.CharField(
+        'identifiant sur le site', max_length=100,
+        help_text='Identifiant fourni par l’API du site : sert à ne pas détecter '
+                  'deux fois la même offre.',
+    )
+
+    titre = models.CharField('intitulé', max_length=500)
+    description = models.TextField('description', blank=True)
+    lieu = models.CharField('lieu', max_length=255, blank=True)
+    date_publication = models.DateField('date de publication', null=True, blank=True)
+    date_expiration = models.DateField('date limite', null=True, blank=True)
+    url_publique = models.URLField('page publique', blank=True)
+    donnees_brutes = models.JSONField('données reçues', default=dict, blank=True)
+
+    etat = models.CharField('état', max_length=20, choices=Etat.choices, default=Etat.NOUVELLE)
+    dossier = models.ForeignKey(
+        Dossier, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='offres_detectees', verbose_name='dossier rattaché',
+    )
+    motif_ignoree = models.CharField('motif', max_length=255, blank=True)
+
+    date_detection = models.DateTimeField('détectée le', auto_now_add=True)
+    date_derniere_vue = models.DateTimeField('vue pour la dernière fois le', auto_now=True)
+    # Signalé quand la date limite change sur le site après rattachement : le
+    # dossier suivi ne correspondrait plus à ce qui est publié.
+    divergence = models.CharField('divergence constatée', max_length=255, blank=True)
+
+    class Meta:
+        verbose_name = 'offre détectée sur le site'
+        verbose_name_plural = 'offres détectées sur le site'
+        ordering = ['-date_publication', '-date_detection']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['source', 'identifiant_externe'], name='unique_offre_externe'
+            )
+        ]
+        indexes = [models.Index(fields=['etat'])]
+
+    def __str__(self):
+        return f'[{self.get_source_display()}] {self.titre[:60]}'
+
+    @property
+    def type_dossier_suggere(self):
+        return (
+            Dossier.Type.OFFRE_EMPLOI
+            if self.source == self.Source.OFFRE_EMPLOI
+            else Dossier.Type.APPEL_OFFRES
+        )
+
+
 class Relance(models.Model):
     class Canal(models.TextChoices):
         EMAIL = 'EMAIL', 'E-mail'

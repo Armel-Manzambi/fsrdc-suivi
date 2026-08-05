@@ -57,6 +57,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'suivi.contexte.offres_a_rattacher',
             ],
         },
     },
@@ -210,6 +211,17 @@ DELAI_CORRECTION_RESOUMISSION_DEFAUT = config(
     'DELAI_CORRECTION_RESOUMISSION_DEFAUT', default=7, cast=int
 )
 HEURE_ENVOI_RESUME_QUOTIDIEN = config('HEURE_ENVOI_RESUME_QUOTIDIEN', default='07:00')
+
+
+# Synchronisation avec le site institutionnel : les offres y sont publiées via
+# une API JSON, interrogée périodiquement pour ne rater aucune publication.
+SITE_PUBLIC_API_URL = config('SITE_PUBLIC_API_URL', default='https://fs-api.updev.cloud/api')
+SITE_PUBLIC_URL_CARRIERES = config(
+    'SITE_PUBLIC_URL_CARRIERES', default='https://fondsocial.cd/actualites/carrieres'
+)
+SITE_PUBLIC_DELAI_SECONDES = config('SITE_PUBLIC_DELAI_SECONDES', default=20, cast=int)
+# Intervalle entre deux synchronisations, en heures.
+SITE_PUBLIC_INTERVALLE_HEURES = config('SITE_PUBLIC_INTERVALLE_HEURES', default=5, cast=int)
 
 
 # Journalisation — jamais de données sensibles dans les journaux (§8).

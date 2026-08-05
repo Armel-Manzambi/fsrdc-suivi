@@ -636,3 +636,79 @@ interne l'espace disque est une contrainte réelle.
 Cas traité explicitement : une pièce référencée en base mais absente du disque
 (restauration partielle, suppression manuelle) affiche un message clair invitant
 à prévenir l'administrateur, au lieu d'une erreur 500 opaque.
+
+## Synchronisation avec le site institutionnel
+
+Fonctionnalité demandée par le Fonds, absente de la spécification : les offres
+étant déjà publiées sur `fondsocial.cd`, les ressaisir à la main est le point
+où un dossier peut être oublié — précisément ce que §2.1 veut éviter.
+
+### Une API, pas du HTML
+
+Le site est une application JavaScript : la page ne contient rien au
+chargement. Les données viennent de deux points d'entrée JSON :
+
+```
+https://fs-api.updev.cloud/api/job-offers?status=published
+https://fs-api.updev.cloud/api/tenders?status=published
+```
+
+Interroger l'API plutôt que d'analyser le HTML rend la synchronisation stable :
+une refonte graphique du site ne la casse pas. Chaque offre porte un `id`
+(UUID) qui sert de clé de déduplication — sans identifiant stable, chaque
+passage recréerait des doublons.
+
+### Pourquoi la création automatique est impossible
+
+L'API fournit l'intitulé, les dates de publication et limite, le lieu, la
+description et les fichiers joints. Elle ne fournit **ni le projet** (PAGDC,
+PADCV, PRECAPE, AXIS) **ni la référence interne** — deux champs obligatoires
+côté suivi.
+
+Les déduire serait envisageable (le projet est parfois cité dans la
+description), mais deviner l'imputation d'un marché dans un outil de suivi de
+passation revient à fabriquer une donnée administrative. C'est exclu.
+
+D'où le modèle `OffreDetectee` : une file d'attente. La synchronisation
+enregistre ce qu'elle trouve, l'agent rattache d'un clic sur un formulaire
+pré-rempli, et ne saisit que le projet et la référence. Rien n'échappe au
+suivi, rien de faux n'y entre.
+
+### Trois détails qui comptent
+
+**Fuseau horaire.** Les horodatages de l'API sont en UTC ; les dates sont
+converties à `Africa/Kinshasa` avant d'être tronquées au jour. Prendre la date
+brute décalerait d'un jour toute échéance fixée en soirée : une limite à 23h30
+UTC tombe le lendemain à Kinshasa, et le statut calculé serait faux. Un test
+couvre ce cas.
+
+**Offres ignorées, pas supprimées.** Une offre écartée (doublon, republication)
+conserve son enregistrement avec le motif : la supprimer la ferait réapparaître
+au passage suivant, et la trace de la décision serait perdue.
+
+**Divergences.** Si la date limite change sur le site après rattachement, l'écart
+est signalé sur l'écran des offres — le dossier suivi ne correspondrait plus à
+ce qui est publié.
+
+### Rappel permanent plutôt qu'écran à consulter
+
+Le nombre d'offres en attente est affiché en pastille dans la navigation, via
+un processeur de contexte, et repris dans la vue globale quotidienne adressée à
+l'administrateur. Sans ce rappel, l'écran ne serait ouvert que par ceux qui y
+pensent — ce qui reproduirait le défaut que la synchronisation corrige.
+
+La requête supplémentaire que cela coûte sur chaque page est évitée pour les
+comptes en lecture seule, et le test `assertNumQueries` du tableau de bord a été
+mis à jour pour la comptabiliser explicitement : c'est ce garde-fou qui l'a
+signalée.
+
+### Planification et robustesse
+
+Toutes les 5 heures (`SITE_PUBLIC_INTERVALLE_HEURES`), dans le conteneur qui
+porte déjà les notifications. La tâche est lancée avec
+`--silencieux-si-injoignable` : une coupure réseau — banale dans le contexte
+décrit en §8 — ne doit pas faire échouer la tâche planifiée, la synchronisation
+reprend au passage suivant.
+
+L'appelant s'identifie par un en-tête `User-Agent` explicite, pour que
+l'exploitant du site puisse reconnaître ce trafic dans ses journaux.

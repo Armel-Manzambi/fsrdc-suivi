@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+
+{% block titre %}Rattacher une offre publiée{% endblock %}
+
+{% block contenu %}
+  <h1>Rattacher une offre publiée</h1>
+
+  <div class="carte" style="border-left:4px solid var(--bleu)">
+    <h2 style="margin-top:0">Relevé sur le site</h2>
+    <dl class="definitions" style="font-size:0.92rem">
+      <div>
+        <dt>Intitulé</dt>
+        <dd>{{ offre.titre }}</dd>
+      </div>
+      <div>
+        <dt>Type</dt>
+        <dd>{% if offre.source == 'JOB_OFFERS' %}Offre d’emploi{% else %}Appel d’offres{% endif %}</dd>
+      </div>
+      <div>
+        <dt>Publiée le</dt>
+        <dd>{% if offre.date_publication %}{{ offre.date_publication|date:"d/m/Y" }}{% else %}<span class="absent">—</span>{% endif %}</dd>
+      </div>
+      <div>
+        <dt>Date limite</dt>
+        <dd>{% if offre.date_expiration %}{{ offre.date_expiration|date:"d/m/Y" }}{% else %}<span class="absent">—</span>{% endif %}</dd>
+      </div>
+      {% if offre.lieu %}
+        <div>
+          <dt>Lieu</dt>
+          <dd>{{ offre.lieu }}</dd>
+        </div>
+      {% endif %}
+    </dl>
+    <p class="aide">
+      Le site ne connaît ni le projet ni la référence interne : ce sont les deux
+      seules informations à saisir ci-dessous, le reste est déjà rempli.
+    </p>
+  </div>
+
+  {% if formulaire.non_field_errors %}
+    <div class="erreurs-formulaire" role="alert">
+      <ul>{% for erreur in formulaire.non_field_errors %}<li>{{ erreur }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+
+    <fieldset class="groupe-champs">
+      <legend>À compléter</legend>
+      <div class="groupe-champs__grille">
+        {% include 'partiels/champ.html' with champ=formulaire.projet %}
+        {% include 'partiels/champ.html' with champ=formulaire.reference %}
+        {% include 'partiels/champ.html' with champ=formulaire.responsable %}
+        {% include 'partiels/champ.html' with champ=formulaire.type %}
+      </div>
+    </fieldset>
+
+    <fieldset class="groupe-champs">
+      <legend>Repris du site</legend>
+      <div class="groupe-champs__grille">
+        <div class="pleine-largeur">
+          {% include 'partiels/champ.html' with champ=formulaire.intitule %}
+        </div>
+        {% include 'partiels/champ.html' with champ=formulaire.date_publication %}
+        {% include 'partiels/champ.html' with champ=formulaire.date_expiration %}
+        {% include 'partiels/champ.html' with champ=formulaire.date_fin_evaluation %}
+      </div>
+    </fieldset>
+
+    <fieldset class="groupe-champs">
+      <legend>Observations</legend>
+      {% include 'partiels/champ.html' with champ=formulaire.observations %}
+    </fieldset>
+
+    <div class="actions">
+      <button type="submit" class="bouton bouton--principal">Créer le dossier</button>
+      <a class="bouton bouton--secondaire" href="{% url 'suivi:offres_detectees' %}">Annuler</a>
+    </div>
+  </form>
+{% endblock %}

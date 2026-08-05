@@ -182,8 +182,13 @@ def envoyer_resume_quotidien(aujourdhui=None, connexion=None):
             connexion=connexion,
         )
 
-    # Vue globale : tous les dossiers en alerte, y compris ceux sans responsable.
-    if alertes:
+    # Vue globale : tous les dossiers en alerte, y compris ceux sans responsable,
+    # et les offres publiées sur le site qui ne sont pas encore suivies.
+    from suivi.site_public import offres_a_rattacher
+
+    a_rattacher = list(offres_a_rattacher()[:20])
+
+    if alertes or a_rattacher:
         adresses = list(administrateurs_notifiables().values_list('email', flat=True))
         adresses = adresses or destinataires_par_defaut()
         nombre = len(alertes)
@@ -197,6 +202,7 @@ def envoyer_resume_quotidien(aujourdhui=None, connexion=None):
             contexte={
                 'lignes': _lignes(alertes),
                 'sans_responsable': _lignes([(d, s) for d, s in alertes if not d.responsable_id]),
+                'a_rattacher': a_rattacher,
                 'aujourdhui': aujourdhui,
             },
             destinataires=adresses,

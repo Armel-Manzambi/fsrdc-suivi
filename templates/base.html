@@ -42,6 +42,15 @@
       <ul>
         <li><a href="{% url 'suivi:tableau_de_bord' %}">Tableau de bord</a></li>
         <li><a href="{% url 'suivi:liste_dossiers' %}">Dossiers</a></li>
+        {% if user.role != 'LECTEUR' %}
+          <li>
+            <a href="{% url 'suivi:offres_detectees' %}">
+              Offres publiées{% if offres_a_rattacher %}
+                <span class="pastille">{{ offres_a_rattacher }}</span>
+              {% endif %}
+            </a>
+          </li>
+        {% endif %}
         {% if user.role == 'ADMIN' %}
           <li><a href="{% url 'comptes:liste_utilisateurs' %}">Utilisateurs</a></li>
           <li><a href="{% url 'admin:index' %}">Administration</a></li>

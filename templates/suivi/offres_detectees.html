@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+
+{% block titre %}Offres publiées{% endblock %}
+
+{% block contenu %}
+  <div class="barre-page">
+    <div>
+      <h1>Offres publiées sur le site</h1>
+      <p class="compteur-resultats">
+        Relevées automatiquement sur
+        <a href="{{ url_site }}" target="_blank" rel="noopener">{{ url_site }}</a>
+      </p>
+    </div>
+  </div>
+
+  {% if divergences %}
+    <div class="carte" style="border-left:4px solid var(--statut-a-evaluer)">
+      <h2 style="margin-top:0">Écarts avec le site</h2>
+      <p class="aide" style="margin-top:0">
+        Ces dossiers sont suivis, mais leur publication a changé depuis. Vérifiez
+        que les dates du dossier correspondent toujours à ce qui est publié.
+      </p>
+      <ul class="chronologie">
+        {% for offre in divergences %}
+          <li>
+            <a class="chronologie__action" href="{% url 'suivi:detail_dossier' offre.dossier.pk %}">
+              {{ offre.dossier.reference }}
+            </a>
+            <div class="chronologie__meta">{{ offre.divergence }}</div>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <p class="compteur-resultats">
+    {{ offres|length }} offre{{ offres|length|pluralize }}
+    {{ offres|length|pluralize:"attend,attendent" }} d’être rattachée{{ offres|length|pluralize }}
+    à un projet.
+  </p>
+
+  {% if offres %}
+    <div class="carte tableau-defilant" style="padding:0">
+      <table class="tableau tableau--dossiers">
+        <thead>
+          <tr>
+            <th scope="col">Publiée le</th>
+            <th scope="col">Type</th>
+            <th scope="col">Intitulé</th>
+            <th scope="col">Lieu</th>
+            <th scope="col">Date limite</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for offre in offres %}
+            <tr>
+              <td class="date">
+                {% if offre.date_publication %}{{ offre.date_publication|date:"d/m/Y" }}
+                {% else %}<span class="absent">—</span>{% endif %}
+              </td>
+              <td>
+                {% if offre.source == 'JOB_OFFERS' %}Offre d’emploi{% else %}Appel d’offres{% endif %}
+              </td>
+              <td class="intitule">{{ offre.titre }}</td>
+              <td>{{ offre.lieu|default:"—" }}</td>
+              <td class="date">
+                {% if offre.date_expiration %}{{ offre.date_expiration|date:"d/m/Y" }}
+                {% else %}<span class="absent">—</span>{% endif %}
+              </td>
+              <td>
+                <a href="{% url 'suivi:rattacher_offre' offre.pk %}">Rattacher</a>
+                ·
+                <form method="post" action="{% url 'suivi:ignorer_offre' offre.pk %}"
+                      style="display:inline"
+                      onsubmit="return confirm('Ne plus proposer cette offre au rattachement ?');">
+                  {% csrf_token %}
+                  <input type="hidden" name="motif" value="Écartée manuellement">
+                  <button type="submit" class="lien-bouton">Ignorer</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="carte vide">
+      <p>Aucune offre en attente : tout ce qui est publié sur le site est suivi.</p>
+    </div>
+  {% endif %}
+{% endblock %}

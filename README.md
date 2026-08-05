@@ -18,6 +18,7 @@ reste à valider en conditions réelles (voir le tableau ci-dessous).
 | 6. Pièces jointes, exports Excel et PDF | livrée |
 | 7. Import du classeur Excel existant | livrée |
 | 8. Déploiement, sauvegardes, documentation | écrite, **à valider sur site** |
+| + Synchronisation avec le site institutionnel | livrée (hors spec, demandée par le Fonds) |
 
 > **Important** : l'analyse du classeur Excel en service a révélé un cycle
 > métier absent de la spécification écrite — un dossier rejeté par le bailleur
@@ -176,6 +177,25 @@ La liste des dossiers et le tableau de bord s'exportent en Excel et en PDF,
 avec les filtres en cours et dans la portée de l'utilisateur. Le PDF est produit
 par ReportLab, en Python pur : aucune bibliothèque système requise.
 
+## Synchronisation avec le site institutionnel
+
+Les offres publiées sur `fondsocial.cd` sont relevées automatiquement toutes
+les 5 heures (`SITE_PUBLIC_INTERVALLE_HEURES`), via l'API JSON du site :
+
+```bash
+python manage.py synchroniser_site
+```
+
+L'application **ne crée aucun dossier automatiquement** : le site ne connaît ni
+le projet ni la référence interne, et les deviner reviendrait à fabriquer une
+donnée administrative. Les offres détectées apparaissent dans l'écran
+**Offres publiées**, avec une pastille dans la navigation et un rappel dans la
+vue globale quotidienne. Un clic ouvre un formulaire de dossier pré-rempli ; il
+ne reste que le projet et la référence à saisir.
+
+Si la date limite d'une offre déjà rattachée change sur le site, l'écart est
+signalé — le dossier suivi ne correspondrait plus à ce qui est publié.
+
 ## Import du classeur Excel existant
 
 ```bash
@@ -197,7 +217,7 @@ initialise depuis l'application.
 python manage.py test
 ```
 
-221 tests à ce stade :
+253 tests à ce stade :
 
 - `suivi/tests/test_statuts.py` — les treize statuts, **chaque borne exacte**
   (veille, jour pile, lendemain de chaque seuil), la priorité entre branches,
@@ -217,6 +237,8 @@ python manage.py test
   puis relus, et respect de la portée même avec un filtre forcé ;
 - `suivi/tests/test_pieces_jointes.py` — contrôle d'accès au téléchargement,
   types et tailles refusés, suppression du fichier sur le disque ;
+- `suivi/tests/test_site_public.py` — synchronisation avec le site (API
+  simulée) : déduplication, conversion de fuseau, divergences, panne réseau ;
 - `suivi/tests/test_gabarits.py` — rend tous les écrans et échoue si de la
   syntaxe de gabarit fuit dans le HTML.
 

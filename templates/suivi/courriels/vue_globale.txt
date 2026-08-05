@@ -14,6 +14,15 @@ ATTENTION : {{ sans_responsable|length }} dossier{{ sans_responsable|length|plur
 nommément prévenu pour {{ sans_responsable|length|pluralize:"ce dossier,ces dossiers" }}.
 {% for ligne in sans_responsable %}  - [{{ ligne.projet }}] {{ ligne.reference }} — {{ ligne.statut }}
 {% endfor %}{% endif %}
+{% if a_rattacher %}
+OFFRES PUBLIÉES SUR LE SITE, PAS ENCORE SUIVIES ({{ a_rattacher|length }})
+
+Ces offres figurent sur le site institutionnel mais n'ont aucun dossier de
+suivi. Elles échappent donc aux alertes tant qu'elles ne sont pas rattachées
+à un projet.
+{% for offre in a_rattacher %}  - {{ offre.titre|truncatechars:70 }}
+    Publiée le {% if offre.date_publication %}{{ offre.date_publication|date:"d/m/Y" }}{% else %}date inconnue{% endif %}{% if offre.date_expiration %}, limite le {{ offre.date_expiration|date:"d/m/Y" }}{% endif %}
+{% endfor %}{% endif %}
 ---
 Message automatique du Fonds Social de la République Démocratique du Congo.
 {% endautoescape %}
