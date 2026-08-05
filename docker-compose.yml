@@ -43,6 +43,35 @@ services:
       db:
         condition: service_healthy
 
+  # Sauvegarde quotidienne de la base et des pièces jointes (§8).
+  # Même image que le serveur : pg_dump doit être de la version du serveur,
+  # sinon les archives peuvent être refusées à la restauration.
+  sauvegarde:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: ${POSTGRES_DB:-fsrdc_suivi}
+      POSTGRES_USER: ${POSTGRES_USER:-fsrdc_suivi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}
+      DOSSIER_SAUVEGARDES: /sauvegardes
+      RETENTION_JOURS: ${RETENTION_JOURS:-30}
+      HEURE_SAUVEGARDE: ${HEURE_SAUVEGARDE:-02:00}
+      TZ: Africa/Kinshasa
+    volumes:
+      - ./docker/sauvegarde/sauvegarder.sh:/sauvegarder.sh:ro
+      - ./docker/sauvegarde/restaurer.sh:/restaurer.sh:ro
+      - ./docker/sauvegarde/tester_restauration.sh:/tester_restauration.sh:ro
+      - ./docker/sauvegarde/entrypoint.sh:/entrypoint.sh:ro
+      - media_data:/media:ro
+      # Monté sur l'hôte et non dans un volume Docker : une sauvegarde qui
+      # disparaît avec `docker compose down -v` ne protège de rien.
+      - ${DOSSIER_SAUVEGARDES_HOTE:-./sauvegardes}:/sauvegardes
+    entrypoint: /entrypoint.sh
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   media_data:

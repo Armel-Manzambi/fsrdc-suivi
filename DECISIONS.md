@@ -513,3 +513,69 @@ fichier que la tâche source à l'exécution.
 
 Une seule connexion SMTP est ouverte pour l'ensemble des envois : sur une
 liaison lente, rouvrir une connexion par message multiplierait la durée.
+
+## Étape 8 — Déploiement et sauvegardes
+
+### Une sauvegarde non restaurée est une hypothèse
+
+La spec exige une procédure de restauration « documentée **et testée** » (§8).
+Documenter ne suffisait pas : `docker/sauvegarde/tester_restauration.sh`
+restaure la dernière archive dans une base temporaire, compare le nombre de
+lignes des tables principales avec l'original, puis supprime la base de test.
+Le test ne touche jamais la production et peut donc être rejoué à volonté —
+c'est la condition pour qu'il le soit réellement.
+
+Trois garde-fous dans le script de sauvegarde, chacun répondant à une manière
+concrète de perdre des données :
+
+- écriture dans un fichier `.partiel` renommé seulement en cas de succès : une
+  sauvegarde interrompue ne doit pas laisser une archive tronquée qui
+  *ressemble* à une sauvegarde valide ;
+- `gzip -t` immédiat après l'écriture : une archive illisible est une
+  sauvegarde qui n'existe pas, autant le découvrir tout de suite ;
+- sauvegarde de l'état courant **avant** toute restauration : si l'archive
+  s'avère inexploitable, le retour en arrière reste possible.
+
+### Les pièces jointes sauvegardées séparément
+
+Le dump SQL ne contient que les chemins des fichiers, pas les fichiers. Une
+restauration de la seule base laisserait des dossiers pointant vers des pièces
+absentes. Une archive `tar.gz` du volume media est donc produite en parallèle,
+et la procédure de restauration rappelle de la restaurer aussi.
+
+### Sauvegardes hors du volume Docker
+
+Le dossier de sauvegardes est monté depuis l'hôte
+(`DOSSIER_SAUVEGARDES_HOTE`), pas dans un volume Docker : un `docker compose
+down -v` effacerait les sauvegardes en même temps que les données qu'elles sont
+censées protéger. Le README rappelle qu'il faut en outre les recopier hors du
+serveur — ce que l'application ne peut pas faire à la place de l'exploitant.
+
+### `pg_dump` à la version du serveur
+
+Le service de sauvegarde utilise la même image `postgres:16-alpine` que la base.
+Un `pg_dump` d'une version différente produit des archives que le serveur peut
+refuser de restaurer — panne qui ne se manifesterait qu'au pire moment.
+
+### HSTS oui, préchargement non
+
+`manage.py check --deploy` réclame `SECURE_HSTS_PRELOAD`. Réglage refusé et
+silencé explicitement (`SILENCED_SYSTEM_CHECKS`) : l'inscription à la liste de
+préchargement des navigateurs est un engagement quasi irréversible qui impose
+HTTPS à **tous** les sous-domaines de `fondsocial.cd`, y compris ceux que cette
+application ne maîtrise pas. HSTS lui-même reste actif.
+
+`SECURE_PROXY_SSL_HEADER` a été ajouté : derrière un reverse proxy terminant le
+TLS, Django ne voit que du HTTP et redirigerait indéfiniment vers HTTPS sans cet
+en-tête. C'est la panne classique d'une première mise en production.
+
+### Ce qui n'a pas pu être vérifié
+
+Ni Docker ni PostgreSQL n'étaient disponibles dans l'environnement de
+développement. La syntaxe des scripts shell est validée (`sh -n`), celle du
+`docker-compose.yml` aussi (analyse YAML, quatre services cohérents), mais
+**rien n'a été exécuté**. Une erreur avait déjà été trouvée par relecture — le
+service cron utilisait `crond`/`/etc/crontabs` (Alpine) sur une image Debian —
+ce qui suggère qu'il peut en rester d'autres. `DEPLOIEMENT.md` ouvre sur cet
+avertissement et donne une séquence de vérification à dérouler avant d'ouvrir
+l'application aux utilisateurs.

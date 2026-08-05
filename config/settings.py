@@ -188,6 +188,18 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 
+    # Derrière un reverse proxy terminant TLS, Django ne voit que du HTTP :
+    # sans cet en-tête il redirigerait indéfiniment vers HTTPS.
+    if config('DJANGO_DERRIERE_PROXY', default=True, cast=bool):
+        SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# SECURE_HSTS_PRELOAD reste volontairement désactivé. L'inscription à la liste
+# de préchargement des navigateurs est un engagement quasi irréversible, qui
+# impose HTTPS à **tous** les sous-domaines de fondsocial.cd — y compris ceux
+# que cette application ne maîtrise pas. Le bénéfice ne le justifie pas pour
+# une application interne ; HSTS lui-même reste actif.
+SILENCED_SYSTEM_CHECKS = ['security.W021']
+
 # Paramètres métier par défaut (§6) — repli si aucune ligne Parametre correspondante.
 DELAI_AVANT_EVALUATION_DEFAUT = config('DELAI_AVANT_EVALUATION_DEFAUT', default=3, cast=int)
 DELAI_RELANCE_BAILLEUR_DEFAUT = config('DELAI_RELANCE_BAILLEUR_DEFAUT', default=14, cast=int)

@@ -16,7 +16,7 @@ d'architecture et leur justification.
 | 5. Notifications par e-mail (résumé quotidien + alertes) | livrée |
 | 6. Pièces jointes, exports Excel et PDF | relances déjà en place |
 | 7. Import du classeur Excel existant | livrée |
-| 8. Déploiement, sauvegardes, documentation | à faire |
+| 8. Déploiement, sauvegardes, documentation | écrite, **à valider sur site** |
 
 > **Important** : l'analyse du classeur Excel en service a révélé un cycle
 > métier absent de la spécification écrite — un dossier rejeté par le bailleur
@@ -201,4 +201,20 @@ python manage.py test
 
 ## Déploiement et sauvegardes
 
-À documenter à l'étape 8, une fois les fonctionnalités livrées.
+Voir **[DEPLOIEMENT.md](DEPLOIEMENT.md)** : installation, vérification avant
+mise en service, reprise des données, exploitation courante et restauration.
+
+`docker compose up -d --build` démarre quatre services : `db` (PostgreSQL),
+`web` (application), `notifications` (alertes quotidiennes) et `sauvegarde`
+(dump quotidien + purge selon rétention).
+
+La procédure de restauration est **testable sans risque** — elle restaure dans
+une base temporaire et compare le contenu :
+
+```bash
+docker compose exec sauvegarde /tester_restauration.sh
+```
+
+> Ces éléments n'ont **jamais été exécutés** : ni Docker ni PostgreSQL
+> n'étaient disponibles pendant le développement. Syntaxe vérifiée,
+> fonctionnement à valider au premier lancement.

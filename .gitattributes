@@ -1,0 +1,22 @@
+# Fins de ligne.
+#
+# Le développement se fait sous Windows, l'exécution dans des conteneurs Linux.
+# Un script shell enregistré avec des fins de ligne CRLF ne démarre pas :
+# le noyau lit « /bin/sh\r » comme interpréteur et répond
+# « bad interpreter: /bin/sh^M ». Ces fichiers sont donc forcés en LF,
+# indépendamment de la configuration core.autocrlf du poste.
+
+* text=auto
+
+*.sh            text eol=lf
+Dockerfile      text eol=lf
+*.yml           text eol=lf
+*.yaml          text eol=lf
+.env.example    text eol=lf
+
+# Fichiers binaires : aucune conversion.
+*.png           binary
+*.jpg           binary
+*.xlsx          binary
+*.xlsm          binary
+*.pdf           binary
