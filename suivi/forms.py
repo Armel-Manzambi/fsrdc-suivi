@@ -7,12 +7,17 @@ il ne décide de rien.
 """
 
 import datetime
+from pathlib import Path
 
 from django import forms
+from django.conf import settings
 from django.utils import timezone
 
 from comptes import permissions
-from suivi.models import Dossier, Projet, Relance, Soumission
+from suivi.models import Dossier, PieceJointe, Projet, Relance, Soumission
+
+# Extensions acceptées, recoupées avec le type MIME déclaré (§4).
+EXTENSIONS_AUTORISEES = {'.pdf', '.docx', '.xlsx', '.png', '.jpg', '.jpeg'}
 from suivi.statuts import LIBELLES, ORDRE_AFFICHAGE
 
 # Une date d'il y a plus de dix ans ou dans plus de dix ans est presque
@@ -216,6 +221,60 @@ class ReactionBailleurForm(forms.ModelForm):
                 "avant resoumission.",
             )
         return donnees
+
+
+class PieceJointeForm(forms.ModelForm):
+    """
+    Dépôt d'une pièce jointe (§7.2.4) : avis publié, rapport d'évaluation,
+    courrier de transmission, avis de non-objection.
+
+    Le type et la taille sont contrôlés **côté serveur** : l'attribut `accept`
+    du navigateur est un confort, il ne protège de rien.
+    """
+
+    class Meta:
+        model = PieceJointe
+        fields = ['fichier']
+        labels = {'fichier': 'Fichier'}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['fichier'].widget.attrs['accept'] = (
+            '.pdf,.docx,.xlsx,.png,.jpg,.jpeg'
+        )
+        self.fields['fichier'].help_text = (
+            f'PDF, Word, Excel ou image, {settings.PIECES_JOINTES_TAILLE_MAX_MO} Mo maximum.'
+        )
+
+    def clean_fichier(self):
+        fichier = self.cleaned_data['fichier']
+
+        taille_max = settings.PIECES_JOINTES_TAILLE_MAX_MO * 1024 * 1024
+        if fichier.size > taille_max:
+            raise forms.ValidationError(
+                f'Ce fichier pèse {fichier.size / 1024 / 1024:.1f} Mo. '
+                f'La taille maximale autorisée est de '
+                f'{settings.PIECES_JOINTES_TAILLE_MAX_MO} Mo.'
+            )
+        if fichier.size == 0:
+            raise forms.ValidationError('Ce fichier est vide.')
+
+        # Le type déclaré par le navigateur n'est pas fiable : on le recoupe
+        # avec l'extension, et on refuse si l'un des deux n'est pas autorisé.
+        type_mime = getattr(fichier, 'content_type', '') or ''
+        extension = Path(fichier.name).suffix.lower()
+
+        if extension not in EXTENSIONS_AUTORISEES:
+            raise forms.ValidationError(
+                f'Les fichiers « {extension or "sans extension"} » ne sont pas acceptés. '
+                'Formats autorisés : PDF, Word (.docx), Excel (.xlsx), images.'
+            )
+        if type_mime and type_mime not in settings.PIECES_JOINTES_TYPES_AUTORISES:
+            raise forms.ValidationError(
+                'Le type de ce fichier ne correspond pas aux formats autorisés '
+                '(PDF, Word, Excel, images).'
+            )
+        return fichier
 
 
 class ArchivageForm(forms.Form):

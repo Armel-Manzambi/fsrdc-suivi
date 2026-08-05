@@ -5,7 +5,8 @@ Social de la RDC, en remplacement du classeur Excel à macros. Voir `SPEC.md`
 pour le cahier des charges complet et `DECISIONS.md` pour les choix
 d'architecture et leur justification.
 
-**État d'avancement : étapes 1 à 4 et 7 livrées.**
+**État d'avancement : les huit étapes sont écrites.** Seul le déploiement
+reste à valider en conditions réelles (voir le tableau ci-dessous).
 
 | Étape | État |
 |---|---|
@@ -14,7 +15,7 @@ d'architecture et leur justification.
 | 3. Dossiers, calcul du statut, filtres, journal d'audit | livrée |
 | 4. Tableau de bord : indicateurs, répartitions, graphique | livrée |
 | 5. Notifications par e-mail (résumé quotidien + alertes) | livrée |
-| 6. Pièces jointes, exports Excel et PDF | relances déjà en place |
+| 6. Pièces jointes, exports Excel et PDF | livrée |
 | 7. Import du classeur Excel existant | livrée |
 | 8. Déploiement, sauvegardes, documentation | écrite, **à valider sur site** |
 
@@ -26,8 +27,9 @@ d'architecture et leur justification.
 
 ## Pile technique
 
-Django 5.2 + PostgreSQL + templates + HTMX (à venir à l'étape 3) + Argon2id
-pour les mots de passe. Voir `DECISIONS.md` pour la justification du choix.
+Django 5.2 + PostgreSQL + templates + HTMX + Argon2id pour les mots de passe.
+Exports Excel par openpyxl, PDF par ReportLab — aucun des deux ne demande de
+bibliothèque système. Voir `DECISIONS.md` pour la justification des choix.
 
 ## Rôles et portée
 
@@ -64,9 +66,9 @@ docker compose exec web python manage.py createsuperuser
 
 L'application est alors disponible sur `http://localhost:8000/admin/`.
 
-> Ce Dockerfile/docker-compose n'a pas encore été construit ni testé dans
-> l'environnement où le socle a été développé (pas de Docker disponible) —
-> à valider en priorité avant de poursuivre. Voir `DECISIONS.md`.
+> Pour une mise en service réelle, suivre **[DEPLOIEMENT.md](DEPLOIEMENT.md)**
+> plutôt que ces quelques lignes : il couvre la configuration, la vérification
+> avant ouverture aux utilisateurs, les sauvegardes et la restauration.
 
 ## Installation sans Docker (développement local)
 
@@ -89,9 +91,9 @@ python manage.py seed_demo
 ```
 
 Crée 4 projets, 5 utilisateurs (un par rôle, portées sur différents projets)
-et 11 dossiers couvrant chaque statut de §5 — y compris les cas limites
-exacts (bornes de délai). Mot de passe unique affiché en fin de commande.
-**Ne jamais exécuter en production.**
+et 15 dossiers couvrant **les treize statuts** — y compris les bornes de délai
+exactes et le cycle de resoumission. Mot de passe unique affiché en fin de
+commande. **Ne jamais exécuter en production.**
 
 ## Variables d'environnement
 
@@ -159,6 +161,21 @@ via `NOTIFICATIONS_ADMIN_EMAIL_DEFAUT`.
 En développement, laisser `EMAIL_BACKEND` vide : les messages s'affichent dans
 la console au lieu d'être envoyés.
 
+## Pièces jointes et exports
+
+Chaque dossier accepte des pièces jointes (avis publié, rapport d'évaluation,
+courrier de transmission, avis de non-objection) : PDF, Word, Excel ou image,
+dans la limite de `PIECES_JOINTES_TAILLE_MAX_MO`.
+
+Les fichiers ne sont **jamais servis directement** depuis `MEDIA_ROOT` : le
+téléchargement passe par une vue qui vérifie la portée de l'utilisateur. Ne pas
+configurer le reverse proxy pour servir `/media/` en direct — cela
+contournerait ce contrôle. Seul `/static/` peut l'être.
+
+La liste des dossiers et le tableau de bord s'exportent en Excel et en PDF,
+avec les filtres en cours et dans la portée de l'utilisateur. Le PDF est produit
+par ReportLab, en Python pur : aucune bibliothèque système requise.
+
 ## Import du classeur Excel existant
 
 ```bash
@@ -180,7 +197,7 @@ initialise depuis l'application.
 python manage.py test
 ```
 
-186 tests à ce stade :
+221 tests à ce stade :
 
 - `suivi/tests/test_statuts.py` — les treize statuts, **chaque borne exacte**
   (veille, jour pile, lendemain de chaque seuil), la priorité entre branches,
@@ -196,6 +213,10 @@ python manage.py test
   libre, et chaque motif de rejet de ligne ;
 - `suivi/tests/test_notifications.py` — **sélection des destinataires** (§10),
   détection du passage en alerte, et non-répétition des alertes déjà signalées ;
+- `suivi/tests/test_exports.py` — exports Excel et PDF réellement générés
+  puis relus, et respect de la portée même avec un filtre forcé ;
+- `suivi/tests/test_pieces_jointes.py` — contrôle d'accès au téléchargement,
+  types et tailles refusés, suppression du fichier sur le disque ;
 - `suivi/tests/test_gabarits.py` — rend tous les écrans et échoue si de la
   syntaxe de gabarit fuit dans le HTML.
 

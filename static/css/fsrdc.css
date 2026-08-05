@@ -643,3 +643,30 @@ tr.statut--a-resoumettre  { border-left-color: var(--statut-a-resoumettre); }
   white-space: nowrap;
   border: 0;
 }
+
+/* --- Pièces jointes --- */
+.pieces-jointes { list-style: none; margin: 0; padding: 0; }
+.pieces-jointes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--bordure);
+  font-size: 0.92rem;
+}
+.pieces-jointes li:last-child { border-bottom: none; }
+.pieces-jointes form { margin-left: auto; }
+
+/* Action secondaire destructive : présentée comme un lien et non comme un
+   bouton, pour ne pas concurrencer visuellement les actions principales. */
+.lien-bouton {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--rouge);
+  text-decoration: underline;
+  cursor: pointer;
+}

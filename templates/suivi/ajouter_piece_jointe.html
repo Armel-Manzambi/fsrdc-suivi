@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+
+{% block titre %}Joindre un document{% endblock %}
+
+{% block contenu %}
+  <div class="carte carte--etroite">
+    <h1>Joindre un document</h1>
+
+    <p>
+      <strong>{{ dossier.reference }}</strong> — {{ dossier.intitule }}
+      ({{ dossier.projet.code }})
+    </p>
+    <p class="aide">
+      Avis publié, rapport d’évaluation, courrier de transmission, avis de
+      non-objection… Le dossier devient consultable sans chercher les pièces
+      ailleurs.
+    </p>
+
+    {% comment %}
+      enctype indispensable : sans lui le navigateur n'envoie pas le fichier,
+      et le formulaire échoue sans message explicite.
+    {% endcomment %}
+    <form method="post" enctype="multipart/form-data" novalidate>
+      {% csrf_token %}
+      {% include 'partiels/champ.html' with champ=formulaire.fichier %}
+      <div class="actions">
+        <button type="submit" class="bouton bouton--principal">Joindre</button>
+        <a class="bouton bouton--secondaire" href="{% url 'suivi:detail_dossier' dossier.pk %}">
+          Annuler
+        </a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

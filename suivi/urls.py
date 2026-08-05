@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import path, re_path
 
 from suivi import views
 
@@ -15,4 +15,13 @@ urlpatterns = [
     path('dossiers/<int:pk>/relance/', views.ajouter_relance, name='ajouter_relance'),
     path('dossiers/<int:pk>/transmettre/', views.transmettre_au_bailleur, name='transmettre_au_bailleur'),
     path('dossiers/<int:pk>/reaction/', views.enregistrer_reaction, name='enregistrer_reaction'),
+    path('dossiers/<int:pk>/piece-jointe/', views.ajouter_piece_jointe, name='ajouter_piece_jointe'),
+    path('pieces-jointes/<int:pk>/', views.telecharger_piece_jointe, name='telecharger_piece_jointe'),
+    path('pieces-jointes/<int:pk>/supprimer/', views.supprimer_piece_jointe, name='supprimer_piece_jointe'),
+    # Le format est contraint dans l'URL : une valeur inattendue doit produire
+    # un 404, pas retomber silencieusement sur un format par défaut.
+    re_path(r'^dossiers/export/(?P<format_export>excel|pdf)/$',
+            views.exporter_dossiers, name='exporter_dossiers'),
+    re_path(r'^tableau-de-bord/export/(?P<format_export>excel|pdf)/$',
+            views.exporter_tableau_de_bord, name='exporter_tableau_de_bord'),
 ]

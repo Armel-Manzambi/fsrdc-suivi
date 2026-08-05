@@ -5,15 +5,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Bibliothèques système requises par WeasyPrint (export PDF, §7.1) et Pillow.
+# Seul cron est nécessaire (planification des notifications). L'export PDF
+# utilise ReportLab, en Python pur : aucune bibliothèque système à installer,
+# et un comportement identique sous Windows et sous Linux — ce qui permet de
+# tester les exports en développement. Voir DECISIONS.md.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpango-1.0-0 \
-    libpangocairo-1.0-0 \
-    libcairo2 \
-    libgdk-pixbuf2.0-0 \
-    libjpeg62-turbo \
-    shared-mime-info \
-    fonts-liberation \
     cron \
     && rm -rf /var/lib/apt/lists/*
 

@@ -579,3 +579,60 @@ service cron utilisait `crond`/`/etc/crontabs` (Alpine) sur une image Debian —
 ce qui suggère qu'il peut en rester d'autres. `DEPLOIEMENT.md` ouvre sur cet
 avertissement et donne une séquence de vérification à dérouler avant d'ouvrir
 l'application aux utilisateurs.
+
+## Étape 6 — Pièces jointes et exports
+
+### ReportLab au lieu de WeasyPrint pour le PDF
+
+WeasyPrint, prévu à l'étape 1, a été remplacé par ReportLab. Motif : WeasyPrint
+s'appuie sur des bibliothèques système (Pango, Cairo, GDK-PixBuf) absentes des
+postes Windows — l'import échoue avec `cannot load library 'libgobject-2.0-0'`.
+Les exports n'auraient donc été testables qu'en conteneur.
+
+Or l'impossibilité de vérifier localement est déjà le risque principal de ce
+projet. Ajouter un composant de plus dans ce cas aurait aggravé la situation,
+et le futur mainteneur travaillera vraisemblablement lui aussi sous Windows.
+
+ReportLab est en Python pur : comportement identique en développement et en
+production, exports réellement testés (`suivi/tests/test_exports.py` génère les
+fichiers et les relit). Effet de bord favorable : six paquets système
+disparaissent du `Dockerfile`, qui ne conserve que `cron`.
+
+Contrepartie assumée : la mise en page se code au lieu de s'écrire en HTML/CSS.
+Pour des tableaux — ce que sont ces exports — c'est précisément le terrain où
+ReportLab est le plus à l'aise.
+
+### Les exports ne réinterrogent pas la base
+
+`exporter_dossiers` part de `selecteurs.dossiers_filtres()`, exactement comme la
+liste affichée : mêmes filtres, même portée. Un export qui reconstruirait sa
+propre requête finirait tôt ou tard par diverger de l'écran, et par révéler des
+dossiers hors portée. Un test vérifie qu'un référent demandant explicitement un
+projet auquel il n'a pas accès n'obtient rien.
+
+Les dates sont écrites comme de vraies dates Excel et non comme du texte : le
+classeur reste triable et filtrable, ce qu'une date en chaîne interdirait — le
+genre de détail qui décide si un export est utilisé ou refait à la main.
+
+### Pièces jointes : jamais servies directement
+
+Les fichiers ne sont pas exposés par le serveur web depuis `MEDIA_ROOT`. Ils
+transitent par une vue qui part du jeu de dossiers autorisé : une URL devinée
+donnerait sinon accès à un rapport d'évaluation sans aucune vérification. Un
+fichier hors portée renvoie 404, cohérent avec le reste de l'application.
+
+**Conséquence pour le déploiement** : ne pas configurer le reverse proxy pour
+servir `/media/` en direct, ce qui contournerait ce contrôle. Seul `/static/`
+peut l'être.
+
+Le contrôle du type de fichier recoupe l'extension **et** le type MIME déclaré :
+l'un comme l'autre est falsifiable isolément. La taille maximale est vérifiée
+côté serveur, l'attribut `accept` du navigateur n'étant qu'un confort de saisie.
+
+La suppression efface le fichier du disque en plus de la ligne en base : des
+fichiers orphelins feraient grossir le stockage sans fin, et sur un serveur
+interne l'espace disque est une contrainte réelle.
+
+Cas traité explicitement : une pièce référencée en base mais absente du disque
+(restauration partielle, suppression manuelle) affiche un message clair invitant
+à prévenir l'administrateur, au lieu d'une erreur 500 opaque.

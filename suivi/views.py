@@ -11,22 +11,24 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.http import FileResponse, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from comptes import permissions
-from suivi import audit, selecteurs
+from suivi import audit, exports, selecteurs
 from suivi.audit import ModificationConcurrente
 from suivi.forms import (
     ArchivageForm,
     DossierForm,
     FiltreDossiersForm,
+    PieceJointeForm,
     ReactionBailleurForm,
     RelanceForm,
     TransmissionForm,
 )
 from suivi.indicateurs import calculer_indicateurs
-from suivi.models import Dossier
+from suivi.models import Dossier, PieceJointe
 from suivi.statuts import ResolveurDelais, calculer_statut
 
 DOSSIERS_PAR_PAGE = 25
@@ -105,6 +107,86 @@ def liste_dossiers(request):
     return render(request, 'suivi/liste_dossiers.html', contexte)
 
 
+def _resume_filtres(formulaire):
+    """Rappelle les filtres appliqués dans le document exporté (§7.1)."""
+    if not formulaire.is_valid():
+        return ''
+    parties = []
+    for champ, valeur in formulaire.cleaned_data.items():
+        if not valeur:
+            continue
+        libelle = formulaire.fields[champ].label
+        if champ == 'statut':
+            from suivi.statuts import LIBELLES
+
+            valeur = LIBELLES.get(valeur, valeur)
+        elif champ == 'type':
+            valeur = dict(Dossier.Type.choices).get(valeur, valeur)
+        elif champ == 'archives':
+            valeur = 'oui'
+        elif hasattr(valeur, 'strftime'):
+            valeur = f'{valeur:%d/%m/%Y}'
+        parties.append(f'{libelle} : {valeur}')
+    return ' · '.join(parties)
+
+
+def _reponse_fichier(contenu, nom, type_mime):
+    reponse = HttpResponse(contenu, content_type=type_mime)
+    reponse['Content-Disposition'] = f'attachment; filename="{nom}"'
+    return reponse
+
+
+@login_required
+def exporter_dossiers(request, format_export):
+    """
+    Export de la liste **telle qu'affichée** : mêmes filtres, même portée.
+
+    Le jeu de données vient de `dossiers_filtres`, comme la liste elle-même ;
+    un export ne doit jamais révéler plus que l'écran correspondant (§3).
+    """
+    formulaire = FiltreDossiersForm(request.GET or None, utilisateur=request.user)
+    filtres = formulaire.cleaned_data if formulaire.is_valid() else {}
+
+    dossiers = selecteurs.decorer_statuts(
+        selecteurs.dossiers_filtres(request.user, filtres, tri=request.GET.get('tri'))
+    )
+    resume = _resume_filtres(formulaire)
+
+    if format_export == 'pdf':
+        return _reponse_fichier(
+            exports.exporter_dossiers_pdf(dossiers, resume),
+            exports.nom_de_fichier('dossiers_fsrdc', 'pdf'),
+            'application/pdf',
+        )
+    return _reponse_fichier(
+        exports.exporter_dossiers_excel(dossiers, resume),
+        exports.nom_de_fichier('dossiers_fsrdc', 'xlsx'),
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+
+
+@login_required
+def exporter_tableau_de_bord(request, format_export):
+    dossiers = (
+        permissions.dossiers_visibles(request.user)
+        .select_related('projet')
+        .prefetch_related('soumissions')
+    )
+    indicateurs = calculer_indicateurs(dossiers)
+
+    if format_export == 'pdf':
+        return _reponse_fichier(
+            exports.exporter_tableau_de_bord_pdf(indicateurs),
+            exports.nom_de_fichier('tableau_de_bord_fsrdc', 'pdf'),
+            'application/pdf',
+        )
+    return _reponse_fichier(
+        exports.exporter_tableau_de_bord_excel(indicateurs),
+        exports.nom_de_fichier('tableau_de_bord_fsrdc', 'xlsx'),
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+
+
 @login_required
 def detail_dossier(request, pk):
     dossier = _dossier_de_la_portee(request, pk)
@@ -134,6 +216,7 @@ def detail_dossier(request, pk):
             'statut_classe': CLASSES_CSS[statut],
             'evenements': evenements,
             'relances': dossier.relances.select_related('auteur'),
+            'pieces_jointes': dossier.pieces_jointes.select_related('auteur'),
             'peut_modifier': peut_modifier,
             'peut_archiver': permissions.peut_archiver(request.user, dossier),
             # Une transmission n'est proposée que si le dossier n'a jamais été
@@ -364,6 +447,101 @@ def enregistrer_reaction(request, pk):
         'suivi/enregistrer_reaction.html',
         {'formulaire': formulaire, 'dossier': dossier, 'soumission': soumission},
     )
+
+
+@login_required
+def ajouter_piece_jointe(request, pk):
+    """Dépôt d'une pièce jointe : le dossier devient autoportant (§7.2.4)."""
+    dossier = _dossier_de_la_portee(request, pk)
+
+    if not permissions.peut_modifier_dossier(request.user, dossier):
+        raise PermissionDenied("Vous n'êtes pas autorisé à ajouter une pièce à ce dossier.")
+
+    if request.method == 'POST':
+        formulaire = PieceJointeForm(request.POST, request.FILES)
+        if formulaire.is_valid():
+            with transaction.atomic():
+                piece = formulaire.save(commit=False)
+                piece.dossier = dossier
+                piece.auteur = request.user
+                piece.nom_fichier = piece.fichier.name
+                piece.taille = piece.fichier.size
+                piece.type_mime = getattr(formulaire.cleaned_data['fichier'], 'content_type', '') or ''
+                piece.save()
+                audit.enregistrer_piece_jointe(piece, request.user, ajoutee=True)
+            messages.success(request, f'« {piece.nom_fichier} » a été joint au dossier.')
+            return redirect('suivi:detail_dossier', pk=dossier.pk)
+    else:
+        formulaire = PieceJointeForm()
+
+    return render(
+        request,
+        'suivi/ajouter_piece_jointe.html',
+        {'formulaire': formulaire, 'dossier': dossier},
+    )
+
+
+@login_required
+def telecharger_piece_jointe(request, pk):
+    """
+    Téléchargement d'une pièce jointe, **contrôlé par la portée**.
+
+    Les fichiers ne doivent jamais être servis directement par le serveur web
+    depuis MEDIA_ROOT : une URL devinée donnerait accès à un rapport
+    d'évaluation sans aucune vérification. Le fichier transite donc par cette
+    vue, qui part du jeu de dossiers autorisé (§3).
+    """
+    piece = get_object_or_404(
+        PieceJointe.objects.select_related('dossier__projet').filter(
+            dossier__in=permissions.dossiers_visibles(request.user, inclure_archives=True)
+        ),
+        pk=pk,
+    )
+
+    try:
+        fichier = piece.fichier.open('rb')
+    except FileNotFoundError:
+        messages.error(
+            request,
+            f'Le fichier « {piece.nom_fichier} » est introuvable sur le serveur. '
+            'Signalez-le à l’administrateur : la pièce est référencée mais absente.',
+        )
+        return redirect('suivi:detail_dossier', pk=piece.dossier_id)
+
+    reponse = FileResponse(
+        fichier,
+        as_attachment=True,
+        filename=piece.nom_fichier,
+        content_type=piece.type_mime or 'application/octet-stream',
+    )
+    return reponse
+
+
+@login_required
+def supprimer_piece_jointe(request, pk):
+    """Suppression d'une pièce jointe, tracée dans le journal d'audit."""
+    piece = get_object_or_404(
+        PieceJointe.objects.select_related('dossier__projet').filter(
+            dossier__in=permissions.dossiers_visibles(request.user, inclure_archives=True)
+        ),
+        pk=pk,
+    )
+    dossier = piece.dossier
+
+    if not permissions.peut_modifier_dossier(request.user, dossier):
+        raise PermissionDenied("Vous n'êtes pas autorisé à supprimer cette pièce jointe.")
+
+    if request.method == 'POST':
+        nom = piece.nom_fichier
+        with transaction.atomic():
+            audit.enregistrer_piece_jointe(piece, request.user, ajoutee=False)
+            # Le fichier est supprimé du disque en plus de la ligne en base :
+            # laisser des fichiers orphelins ferait grossir le stockage sans fin.
+            piece.fichier.delete(save=False)
+            piece.delete()
+        messages.success(request, f'« {nom} » a été supprimé du dossier.')
+
+    return redirect('suivi:detail_dossier', pk=dossier.pk)
 
 
 @login_required

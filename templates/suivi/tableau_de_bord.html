@@ -8,9 +8,15 @@
       <h1>Tableau de bord</h1>
       <p class="compteur-resultats">Situation au {{ aujourdhui|date:"d/m/Y" }}</p>
     </div>
-    {% if peut_ecrire %}
-      <a class="bouton bouton--principal" href="{% url 'suivi:creer_dossier' %}">Nouveau dossier</a>
-    {% endif %}
+    <div class="actions" style="margin:0">
+      <a class="bouton bouton--secondaire"
+         href="{% url 'suivi:exporter_tableau_de_bord' 'excel' %}">Exporter en Excel</a>
+      <a class="bouton bouton--secondaire"
+         href="{% url 'suivi:exporter_tableau_de_bord' 'pdf' %}">Exporter en PDF</a>
+      {% if peut_ecrire %}
+        <a class="bouton bouton--principal" href="{% url 'suivi:creer_dossier' %}">Nouveau dossier</a>
+      {% endif %}
+    </div>
   </div>
 
   {% if indicateurs.en_alerte %}

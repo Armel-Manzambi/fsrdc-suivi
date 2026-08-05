@@ -136,6 +136,43 @@
       </div>
 
       <div class="carte">
+        <h2 style="margin-top:0">Pièces jointes</h2>
+        {% if pieces_jointes %}
+          <ul class="pieces-jointes">
+            {% for piece in pieces_jointes %}
+              <li>
+                <a href="{% url 'suivi:telecharger_piece_jointe' piece.pk %}">
+                  {{ piece.nom_fichier }}
+                </a>
+                <span class="aide" style="display:inline">
+                  {{ piece.taille|filesizeformat }} · déposé le
+                  {{ piece.date_depot|date:"d/m/Y" }} par {{ piece.auteur.nom_complet }}
+                </span>
+                {% if peut_modifier %}
+                  <form method="post"
+                        action="{% url 'suivi:supprimer_piece_jointe' piece.pk %}"
+                        onsubmit="return confirm('Supprimer définitivement « {{ piece.nom_fichier|escapejs }} » ?');">
+                    {% csrf_token %}
+                    <button type="submit" class="lien-bouton">Supprimer</button>
+                  </form>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="absent" style="margin:0">Aucune pièce jointe.</p>
+        {% endif %}
+        {% if peut_modifier %}
+          <div class="actions">
+            <a class="bouton bouton--secondaire"
+               href="{% url 'suivi:ajouter_piece_jointe' dossier.pk %}">
+              Joindre un document
+            </a>
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="carte">
         <h2 style="margin-top:0">Relances au bailleur</h2>
         {% if relances %}
           <ul class="chronologie">

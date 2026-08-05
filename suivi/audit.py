@@ -43,6 +43,10 @@ LIBELLES_CHAMPS = {
     'date_reaction': 'Date de réaction du bailleur',
     'issue': 'Issue',
     'motif_rejet': 'Motif du rejet',
+    # Champs de pièce jointe.
+    'nom_fichier': 'Fichier',
+    'taille': 'Taille',
+    'type_mime': 'Type',
 }
 
 
@@ -199,6 +203,26 @@ def decrire_changements(evenement):
         }
         for champ in champs
     ]
+
+
+def enregistrer_piece_jointe(piece, utilisateur, ajoutee):
+    """Dépôt ou retrait d'une pièce jointe (§7.2.3)."""
+    details = {
+        'nom_fichier': piece.nom_fichier,
+        'taille': f'{piece.taille / 1024:.0f} Ko',
+        'type_mime': piece.type_mime,
+    }
+    return EvenementDossier.objects.create(
+        dossier=piece.dossier,
+        utilisateur=utilisateur,
+        type_evenement=(
+            EvenementDossier.TypeEvenement.PIECE_JOINTE_AJOUTEE
+            if ajoutee
+            else EvenementDossier.TypeEvenement.PIECE_JOINTE_SUPPRIMEE
+        ),
+        valeurs_avant=details if not ajoutee else None,
+        valeurs_apres=details if ajoutee else None,
+    )
 
 
 def enregistrer_relance(relance):

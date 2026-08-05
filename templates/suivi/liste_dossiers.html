@@ -5,11 +5,25 @@
 {% block contenu %}
   <div class="barre-page">
     <h1>Dossiers</h1>
-    {% if peut_ecrire %}
-      <a class="bouton bouton--principal" href="{% url 'suivi:creer_dossier' %}">
-        Nouveau dossier
+    <div class="actions" style="margin:0">
+      {% comment %}
+        Les exports reprennent les filtres en cours : ce sont les mêmes
+        paramètres d'URL que la liste affichée.
+      {% endcomment %}
+      <a class="bouton bouton--secondaire"
+         href="{% url 'suivi:exporter_dossiers' 'excel' %}{% if parametres %}?{{ parametres }}{% endif %}">
+        Exporter en Excel
       </a>
-    {% endif %}
+      <a class="bouton bouton--secondaire"
+         href="{% url 'suivi:exporter_dossiers' 'pdf' %}{% if parametres %}?{{ parametres }}{% endif %}">
+        Exporter en PDF
+      </a>
+      {% if peut_ecrire %}
+        <a class="bouton bouton--principal" href="{% url 'suivi:creer_dossier' %}">
+          Nouveau dossier
+        </a>
+      {% endif %}
+    </div>
   </div>
 
   {% comment %}
