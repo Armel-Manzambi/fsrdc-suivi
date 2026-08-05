@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+
+{% block titre %}Dossiers par statut{% endblock %}
+
+{% block contenu %}
+  <div class="barre-page">
+    <div>
+      <h1>Dossiers par statut</h1>
+      <p class="compteur-resultats">
+        {{ total }} dossier{{ total|pluralize }} actif{{ total|pluralize }}, du plus urgent
+        au plus avancé
+      </p>
+    </div>
+    <div class="actions" style="margin:0">
+      <a class="bouton bouton--secondaire" href="{% url 'suivi:liste_dossiers' %}">Liste</a>
+      <a class="bouton bouton--secondaire" href="{% url 'suivi:calendrier_dossiers' %}">Calendrier</a>
+    </div>
+  </div>
+
+  <div class="colonnes-statut">
+    {% for colonne in colonnes %}
+      <section class="colonne {% if not colonne.nombre %}colonne--vide{% endif %}">
+        <h2 class="colonne__titre {{ colonne.classe }}">
+          {{ colonne.libelle }}
+          <span class="colonne__compteur">{{ colonne.nombre }}</span>
+        </h2>
+
+        {% for dossier in colonne.dossiers %}
+          <a class="colonne__carte {{ colonne.classe }}"
+             href="{% url 'suivi:detail_dossier' dossier.pk %}">
+            <span class="colonne__reference">
+              <span class="code-projet">{{ dossier.projet.code }}</span>
+              {{ dossier.reference }}
+            </span>
+            <span class="colonne__intitule">{{ dossier.intitule|truncatechars:70 }}</span>
+            <span class="colonne__meta">
+              {% if dossier.date_expiration %}
+                Expire le {{ dossier.date_expiration|date:"d/m/Y" }}
+              {% else %}
+                Sans date d’expiration
+              {% endif %}
+              {% if dossier.responsable %} · {{ dossier.responsable.nom_complet }}{% endif %}
+            </span>
+          </a>
+        {% empty %}
+          <p class="colonne__aucun">—</p>
+        {% endfor %}
+      </section>
+    {% endfor %}
+  </div>
+
+  <p class="aide">
+    Les colonnes sans dossier sont conservées : leur absence laisserait croire
+    que l’étape n’existe pas, alors qu’elle est simplement inoccupée.
+  </p>
+{% endblock %}

@@ -58,6 +58,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'suivi.contexte.offres_a_rattacher',
+                'suivi.contexte.mode_developpement',
             ],
         },
     },
@@ -140,6 +141,18 @@ STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 
+# En production, les fichiers statiques portent l'empreinte de leur contenu
+# dans leur nom. Un fichier modifié change donc d'URL : ni le navigateur ni
+# le service worker ne peuvent servir une version périmée après une mise à
+# jour. Sans cela, une correction de feuille de style resterait invisible.
+if not DEBUG:
+    STORAGES = {
+        'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+        'staticfiles': {
+            'BACKEND': 'django.contrib.staticfiles.storage.ManifestStaticFilesStorage'
+        },
+    }
+
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
@@ -211,6 +224,10 @@ DELAI_CORRECTION_RESOUMISSION_DEFAUT = config(
     'DELAI_CORRECTION_RESOUMISSION_DEFAUT', default=7, cast=int
 )
 HEURE_ENVOI_RESUME_QUOTIDIEN = config('HEURE_ENVOI_RESUME_QUOTIDIEN', default='07:00')
+# Rappels d'anticipation avant expiration (§7.3), en jours. Vide = désactivés.
+RAPPELS_AVANT_EXPIRATION_DEFAUT = config('RAPPELS_AVANT_EXPIRATION_DEFAUT', default='15,7')
+# Jour d'envoi du résumé hebdomadaire : 0 = lundi … 6 = dimanche.
+JOUR_RESUME_HEBDOMADAIRE = config('JOUR_RESUME_HEBDOMADAIRE', default=0, cast=int)
 
 
 # Synchronisation avec le site institutionnel : les offres y sont publiées via
@@ -222,6 +239,19 @@ SITE_PUBLIC_URL_CARRIERES = config(
 SITE_PUBLIC_DELAI_SECONDES = config('SITE_PUBLIC_DELAI_SECONDES', default=20, cast=int)
 # Intervalle entre deux synchronisations, en heures.
 SITE_PUBLIC_INTERVALLE_HEURES = config('SITE_PUBLIC_INTERVALLE_HEURES', default=5, cast=int)
+
+
+# Tableau de bord public, sans compte nominatif (§7.3).
+# **Désactivé par défaut** : ouvrir sans authentification une page alimentée
+# par des dossiers de passation de marchés demande une décision explicite.
+# Seuls des agrégats y figurent — jamais une référence, un intitulé, un nom
+# de responsable ni une date interne. Voir suivi/views.py:tableau_public.
+TABLEAU_PUBLIC_ACTIF = config('TABLEAU_PUBLIC_ACTIF', default=False, cast=bool)
+TABLEAU_PUBLIC_ORGANISATION = config(
+    'TABLEAU_PUBLIC_ORGANISATION',
+    default='Fonds Social de la République Démocratique du Congo',
+)
+TABLEAU_PUBLIC_CACHE_SECONDES = config('TABLEAU_PUBLIC_CACHE_SECONDES', default=900, cast=int)
 
 
 # Journalisation — jamais de données sensibles dans les journaux (§8).

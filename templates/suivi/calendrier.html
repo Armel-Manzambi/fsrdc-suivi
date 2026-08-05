@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+
+{% block titre %}Calendrier des échéances{% endblock %}
+
+{% block contenu %}
+  <div class="barre-page">
+    <div>
+      <h1>Calendrier des échéances</h1>
+      <p class="compteur-resultats">
+        {{ nombre }} échéance{{ nombre|pluralize }} en {{ libelle_mois }}
+      </p>
+    </div>
+    <div class="actions" style="margin:0">
+      <a class="bouton bouton--secondaire" href="{% url 'suivi:liste_dossiers' %}">Liste</a>
+      <a class="bouton bouton--secondaire" href="{% url 'suivi:colonnes_statut' %}">Colonnes</a>
+    </div>
+  </div>
+
+  <nav class="navigation-mois" aria-label="Navigation du calendrier">
+    <a class="bouton bouton--secondaire"
+       href="?annee={{ precedent.annee }}&amp;mois={{ precedent.mois }}">
+      ← {{ precedent.libelle }}
+    </a>
+    <strong>{{ libelle_mois }}</strong>
+    <a class="bouton bouton--secondaire"
+       href="?annee={{ suivant.annee }}&amp;mois={{ suivant.mois }}">
+      {{ suivant.libelle }} →
+    </a>
+  </nav>
+
+  <div class="carte tableau-defilant" style="padding:0">
+    <table class="tableau calendrier">
+      <caption class="sr-seulement">
+        Échéances de {{ libelle_mois }}, une colonne par jour de la semaine.
+      </caption>
+      <thead>
+        <tr>
+          {% for jour in jours %}<th scope="col">{{ jour }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for semaine in grille %}
+          <tr>
+            {% for case in semaine %}
+              <td class="calendrier__case
+                         {% if not case.dans_le_mois %}calendrier__case--hors-mois{% endif %}
+                         {% if case.aujourdhui %}calendrier__case--aujourdhui{% endif %}">
+                <span class="calendrier__jour">{{ case.date|date:"j" }}</span>
+                {% for dossier in case.dossiers %}
+                  <a class="calendrier__dossier {{ dossier.statut_classe }}"
+                     href="{% url 'suivi:detail_dossier' dossier.pk %}"
+                     title="{{ dossier.intitule }} — {{ dossier.statut_libelle }}">
+                    <span class="code-projet">{{ dossier.projet.code }}</span>
+                    {{ dossier.reference }}
+                  </a>
+                {% endfor %}
+              </td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <p class="aide">
+    Chaque pastille porte la couleur du statut du dossier. Seules les dates
+    d’expiration figurent ici : un dossier sans date d’expiration n’apparaît
+    dans aucun mois.
+  </p>
+{% endblock %}

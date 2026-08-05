@@ -1,0 +1,155 @@
+{% load static %}<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Suivi des appels d’offres — {{ organisation }}</title>
+  <link rel="icon" type="image/png" href="{% static 'img/fsrdc-favicon.png' %}">
+  <link rel="stylesheet" href="{% static 'css/fsrdc.css' %}">
+  <meta name="theme-color" content="#1F4E9C">
+</head>
+<body>
+  {% comment %}
+    Gabarit autonome, sans base.html : la page publique ne doit comporter ni
+    navigation applicative, ni lien de connexion en évidence, ni indication de
+    la structure interne de l'application.
+  {% endcomment %}
+  <a class="lien-evitement" href="#contenu-principal">Aller au contenu principal</a>
+
+  <header class="entete">
+    <div class="entete__contenu">
+      <div class="entete__identite">
+        <span class="entete__logo">
+          <img src="{% static 'img/fsrdc-logo-entete.png' %}"
+               alt="{{ organisation }}">
+        </span>
+        <p class="entete__application">Suivi des appels d’offres et offres d’emploi</p>
+      </div>
+    </div>
+  </header>
+  <div class="navigation" style="height:3px"></div>
+
+  <main class="contenu" id="contenu-principal">
+    <div class="barre-page">
+      <div>
+        <h1>État du portefeuille</h1>
+        <p class="compteur-resultats">
+          Situation au {{ aujourdhui|date:"d/m/Y" }} · {{ organisation }}
+        </p>
+      </div>
+    </div>
+
+    <div class="indicateurs">
+      {% for compteur in indicateurs.repartition %}
+        {% if compteur.nombre %}
+          <div class="indicateur {{ compteur.classe }}">
+            <span class="indicateur__nombre">{{ compteur.nombre }}</span>
+            <span class="indicateur__libelle">{{ compteur.libelle }}</span>
+          </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+
+    <div class="colonnes">
+      <div>
+        <div class="carte">
+          <h2 style="margin-top:0">Répartition en volume</h2>
+          <table class="tableau graphique">
+            <caption class="sr-seulement">Nombre de dossiers par statut</caption>
+            <tbody>
+              {% for compteur in indicateurs.repartition %}
+                {% if compteur.nombre %}
+                  <tr>
+                    <th scope="row" style="font-weight:500">{{ compteur.libelle }}</th>
+                    <td class="graphique__cellule">
+                      <span class="graphique__barre {{ compteur.classe }}"
+                            style="width: {{ compteur.proportion }}%"></span>
+                    </td>
+                    <td class="graphique__valeur">{{ compteur.nombre }}</td>
+                  </tr>
+                {% endif %}
+              {% empty %}
+                <tr><td class="absent">Aucun dossier en cours.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="carte">
+          <h2 style="margin-top:0">Répartition par projet</h2>
+          <div class="tableau-defilant">
+            <table class="tableau">
+              <thead>
+                <tr>
+                  <th scope="col">Projet</th>
+                  <th scope="col">Dossiers</th>
+                  <th scope="col">Validés</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for ligne in indicateurs.par_projet %}
+                  <tr>
+                    <td><span class="code-projet">{{ ligne.code }}</span> {{ ligne.libelle }}</td>
+                    <td>{{ ligne.dossiers }}</td>
+                    <td>{{ ligne.valides }}</td>
+                  </tr>
+                {% empty %}
+                  <tr><td colspan="3" class="absent">Aucun projet actif.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="carte">
+          <h2 style="margin-top:0">Indicateurs</h2>
+          <dl class="definitions" style="font-size:0.92rem">
+            <div style="grid-template-columns:1fr auto">
+              <dt>Dossiers suivis</dt>
+              <dd><strong>{{ indicateurs.total }}</strong></dd>
+            </div>
+            <div style="grid-template-columns:1fr auto">
+              <dt>Délai moyen d’évaluation</dt>
+              <dd>
+                {% if indicateurs.delai_moyen_evaluation is not None %}
+                  <strong>{{ indicateurs.delai_moyen_evaluation }}</strong> j
+                {% else %}<span class="absent">—</span>{% endif %}
+              </dd>
+            </div>
+            <div style="grid-template-columns:1fr auto">
+              <dt>Délai moyen de réaction du bailleur</dt>
+              <dd>
+                {% if indicateurs.delai_moyen_reaction is not None %}
+                  <strong>{{ indicateurs.delai_moyen_reaction }}</strong> j
+                {% else %}<span class="absent">—</span>{% endif %}
+              </dd>
+            </div>
+            <div style="grid-template-columns:1fr auto">
+              <dt>Taux de dossiers validés</dt>
+              <dd>
+                {% if indicateurs.taux_validation is not None %}
+                  <strong>{{ indicateurs.taux_validation }} %</strong>
+                {% else %}<span class="absent">—</span>{% endif %}
+              </dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="carte">
+          <p class="aide" style="margin:0">
+            Cette page présente des données agrégées. Le détail des dossiers,
+            leurs références, leurs échéances et les personnes qui en ont la
+            charge ne sont accessibles qu’aux agents habilités du Fonds.
+          </p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="pied">
+    {{ organisation }} · Page mise à jour automatiquement
+  </footer>
+</body>
+</html>

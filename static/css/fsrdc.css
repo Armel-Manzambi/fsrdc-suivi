@@ -729,3 +729,146 @@ tr.statut--a-resoumettre  { border-left-color: var(--statut-a-resoumettre); }
 }
 
 .bouton[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+/* ==========================================================================
+   Vues alternatives (§7.3) : calendrier des échéances et colonnes de statut.
+   Elles ne montrent rien de plus que la liste — elles répondent à d'autres
+   questions : « quand » pour le calendrier, « où en est-on » pour les colonnes.
+   ========================================================================== */
+
+.navigation-mois {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.navigation-mois strong {
+  font-size: 1.05rem;
+  color: var(--bleu-fonce);
+  text-transform: capitalize;
+}
+
+/* --- Calendrier --- */
+.calendrier { table-layout: fixed; }
+.calendrier th {
+  text-align: center;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+  letter-spacing: 0.03em;
+}
+.calendrier__case {
+  vertical-align: top;
+  height: 6.5rem;
+  padding: 0.3rem;
+  border: 1px solid var(--bordure);
+}
+.calendrier__case--hors-mois { background: var(--fond); }
+.calendrier__case--hors-mois .calendrier__jour { opacity: 0.4; }
+.calendrier__case--aujourdhui { box-shadow: inset 0 0 0 2px var(--jaune); }
+
+.calendrier__jour {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--texte-discret);
+  margin-bottom: 0.2rem;
+  font-variant-numeric: tabular-nums;
+}
+.calendrier__dossier {
+  display: block;
+  margin-bottom: 0.2rem;
+  padding: 0.15rem 0.3rem;
+  border-left: 3px solid currentColor;
+  border-radius: 2px;
+  background: var(--blanc);
+  font-size: 0.72rem;
+  line-height: 1.25;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.calendrier__dossier:hover { text-decoration: underline; }
+
+/* --- Colonnes de statut --- */
+.colonnes-statut {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(15rem, 1fr);
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding-bottom: 0.75rem;
+  align-items: start;
+}
+.colonne {
+  background: var(--blanc);
+  border: 1px solid var(--bordure);
+  border-radius: 4px;
+  padding: 0.6rem;
+}
+.colonne--vide { opacity: 0.6; }
+.colonne__titre {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin: 0 0 0.6rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 2px solid currentColor;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.colonne__compteur {
+  background: currentColor;
+  border-radius: 10px;
+  padding: 0 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+/* Le compteur reprend la couleur du statut en fond : le chiffre lui-même doit
+   rester lisible, d'où le retour au blanc pour le texte. */
+.colonne__compteur { color: var(--blanc); }
+
+.colonne__carte {
+  display: block;
+  margin-bottom: 0.45rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--bordure);
+  border-left: 3px solid currentColor;
+  border-radius: 3px;
+  text-decoration: none;
+  color: var(--texte);
+  background: var(--blanc);
+}
+.colonne__carte:hover { background: var(--fond); }
+.colonne__reference {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 0.15rem;
+}
+.colonne__intitule {
+  display: block;
+  font-size: 0.85rem;
+  line-height: 1.3;
+  margin-bottom: 0.2rem;
+}
+.colonne__meta {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--texte-discret);
+}
+.colonne__aucun {
+  margin: 0;
+  text-align: center;
+  color: var(--texte-discret);
+}
+
+@media (max-width: 640px) {
+  .calendrier__case { height: auto; min-height: 3.5rem; }
+  .colonnes-statut { grid-auto-columns: minmax(13rem, 1fr); }
+}

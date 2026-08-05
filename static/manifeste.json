@@ -1,0 +1,54 @@
+{
+  "name": "FSRDC — Suivi des appels d'offres et offres d'emploi",
+  "short_name": "Suivi FSRDC",
+  "description": "Suivi des appels d'offres, offres d'emploi et AMI du Fonds Social de la République Démocratique du Congo.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f7f9",
+  "theme_color": "#1F4E9C",
+  "icons": [
+    {
+      "src": "/static/img/fsrdc-favicon.png",
+      "sizes": "64x64",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/img/fsrdc-icone-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/img/fsrdc-icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/img/fsrdc-icone-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Dossiers en alerte",
+      "url": "/dossiers/?statut=A_RELANCER",
+      "description": "Dossiers à relancer auprès du bailleur"
+    },
+    {
+      "name": "Calendrier des échéances",
+      "url": "/dossiers/calendrier/"
+    },
+    {
+      "name": "Nouveau dossier",
+      "url": "/dossiers/assistant/"
+    }
+  ]
+}

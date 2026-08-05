@@ -20,6 +20,7 @@ et écrans. Seule la mécanique des conteneurs reste à éprouver sur site.
 | 7. Import du classeur Excel existant | livrée |
 | 8. Déploiement, sauvegardes, documentation | écrite ; base validée, **conteneurs à éprouver** |
 | + Synchronisation avec le site institutionnel | livrée (hors spec, demandée par le Fonds) |
+| + Extensions §7.3 (calendrier, colonnes, rappels, bilan, PWA, page publique) | livrées |
 
 > **Important** : l'analyse du classeur Excel en service a révélé un cycle
 > métier absent de la spécification écrite — un dossier rejeté par le bailleur
@@ -220,6 +221,33 @@ ne reste que le projet et la référence à saisir.
 Si la date limite d'une offre déjà rattachée change sur le site, l'écart est
 signalé — le dossier suivi ne correspondrait plus à ce qui est publié.
 
+## Autres vues et extensions (§7.3)
+
+- **Calendrier** : les échéances du mois, une pastille par dossier, coloriée
+  selon son statut.
+- **Colonnes de statut** : le portefeuille en colonnes, du plus urgent au plus
+  avancé.
+- **Rappels d'anticipation** : avant expiration, aux jalons de
+  `RAPPELS_AVANT_EXPIRATION_DEFAUT` (15 et 7 jours par défaut), surchargeables
+  par projet. Ils complètent les alertes, qui ne se déclenchent qu'après
+  l'échéance.
+- **Bilan hebdomadaire** adressé à la Coordination et à l'administrateur, le
+  jour défini par `JOUR_RESUME_HEBDOMADAIRE`.
+- **Application installable** (PWA) : manifeste et icônes ; le service worker ne
+  met en cache que les fichiers statiques, jamais les pages — une échéance
+  périmée servie depuis un cache serait pire que pas d'application du tout.
+
+### Tableau de bord public
+
+Page ouverte **sans authentification** à `/public/`, **désactivée par défaut**
+(`TABLEAU_PUBLIC_ACTIF=False`).
+
+Elle ne contient que des agrégats : nombre de dossiers par statut et par projet,
+délais moyens, taux de validation. Jamais de référence, d'intitulé, de nom de
+responsable, de date interne ni d'observation — des tests le vérifient
+nommément. Elle répond à « le portefeuille est-il tenu ? », jamais à « où en est
+tel dossier ? ».
+
 ## Import du classeur Excel existant
 
 ```bash
@@ -241,7 +269,7 @@ initialise depuis l'application.
 python manage.py test
 ```
 
-328 tests à ce stade :
+376 tests à ce stade :
 
 - `suivi/tests/test_statuts.py` — les treize statuts, **chaque borne exacte**
   (veille, jour pile, lendemain de chaque seuil), la priorité entre branches,
@@ -267,6 +295,8 @@ python manage.py test
   refus pour les rôles non administrateurs ;
 - `suivi/tests/test_saisie_guidee.py` — parcours guidé, retour en arrière, et
   contrôles croisés rejoués à la création même si la session est modifiée ;
+- `suivi/tests/test_extensions.py` — calendrier, colonnes, application
+  installable, et **non-divulgation** sur le tableau public ;
 - `suivi/tests/test_gabarits.py` — rend tous les écrans et échoue si de la
   syntaxe de gabarit fuit dans le HTML.
 

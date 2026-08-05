@@ -31,3 +31,17 @@ def offres_a_rattacher(request):
             etat=OffreDetectee.Etat.NOUVELLE
         ).count()
     }
+
+
+def mode_developpement(request):
+    """
+    Expose `debug` aux gabarits.
+
+    Le processeur `django.template.context_processors.debug` de Django ne
+    renseigne la variable que si l'adresse de l'appelant figure dans
+    `INTERNAL_IPS` — condition rarement remplie, et qui rendrait le test
+    silencieusement faux. Ici la valeur suit strictement le réglage.
+    """
+    from django.conf import settings
+
+    return {'debug': settings.DEBUG}

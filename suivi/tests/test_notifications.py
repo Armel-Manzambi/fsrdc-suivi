@@ -378,3 +378,193 @@ class AlerteEtArchivageTests(BaseNotifications):
             notifications.notifier_nouvelles_alertes(aujourdhui=self.aujourdhui), 0
         )
         self.assertEqual(mail.outbox, [])
+
+
+@override_settings(RAPPELS_AVANT_EXPIRATION_DEFAUT='15,7')
+class RappelsAvantExpirationTests(BaseNotifications):
+    """
+    §7.3 — rappels d'anticipation. Ils complètent les alertes de §5, qui ne se
+    déclenchent qu'une fois l'échéance dépassée.
+    """
+
+    def setUp(self):
+        mail.outbox = []
+
+    def _dossier(self, jours_avant_expiration, reference='AO-1', responsable=None):
+        return creer_dossier(
+            self.pagdc, self.admin, reference,
+            date_expiration=self.aujourdhui + jours(jours_avant_expiration),
+            responsable=responsable or self.referent,
+        )
+
+    def test_aucun_rappel_avant_le_premier_jalon(self):
+        self._dossier(20)
+        self.assertEqual(
+            notifications.envoyer_rappels_avant_expiration(aujourdhui=self.aujourdhui), 0
+        )
+
+    def test_rappel_au_jalon_exact(self):
+        self._dossier(15)
+        envoyes = notifications.envoyer_rappels_avant_expiration(aujourdhui=self.aujourdhui)
+
+        self.assertEqual(envoyes, 1)
+        self.assertEqual(mail.outbox[0].to, ['referent@test.cd'])
+        self.assertIn('15 jours', mail.outbox[0].subject)
+
+    def test_un_seul_rappel_par_jalon(self):
+        self._dossier(15)
+        notifications.envoyer_rappels_avant_expiration(aujourdhui=self.aujourdhui)
+        mail.outbox = []
+
+        # Le lendemain, le jalon 15 est passé mais déjà signalé.
+        envoyes = notifications.envoyer_rappels_avant_expiration(
+            aujourdhui=self.aujourdhui + jours(1)
+        )
+        self.assertEqual(envoyes, 0)
+
+    def test_le_jalon_suivant_declenche_a_son_tour(self):
+        dossier = self._dossier(15)
+        notifications.envoyer_rappels_avant_expiration(aujourdhui=self.aujourdhui)
+        mail.outbox = []
+
+        # Huit jours plus tard, il reste sept jours : second jalon.
+        envoyes = notifications.envoyer_rappels_avant_expiration(
+            aujourdhui=self.aujourdhui + jours(8)
+        )
+        self.assertEqual(envoyes, 1)
+        self.assertIn('7 jours', mail.outbox[0].subject)
+        self.assertEqual(dossier.rappels.count(), 2)
+
+    def test_plusieurs_jalons_franchis_ne_produisent_qu_un_message(self):
+        """Dossier saisi tardivement : les deux jalons sont dépassés d'un coup."""
+        dossier = self._dossier(5)
+        envoyes = notifications.envoyer_rappels_avant_expiration(aujourdhui=self.aujourdhui)
+
+        self.assertEqual(envoyes, 1)
+        self.assertIn('5 jours', mail.outbox[0].subject)
+        # Les deux jalons sont marqués : les rappeler ensuite n'aurait pas de sens.
+        self.assertEqual(dossier.rappels.count(), 2)
+
+        mail.outbox = []
+        self.assertEqual(
+            notifications.envoyer_rappels_avant_expiration(aujourdhui=self.aujourdhui), 0
+        )
+
+    def test_une_echeance_repoussee_rearme_le_rappel(self):
+        dossier = self._dossier(7)
+        notifications.envoyer_rappels_avant_expiration(aujourdhui=self.aujourdhui)
+        mail.outbox = []
+
+        dossier.date_expiration = self.aujourdhui + jours(30)
+        dossier.save()
+        # À J-15 de la nouvelle échéance, le rappel doit repartir.
+        envoyes = notifications.envoyer_rappels_avant_expiration(
+            aujourdhui=self.aujourdhui + jours(15)
+        )
+        self.assertEqual(envoyes, 1)
+
+    def test_pas_de_rappel_pour_un_dossier_deja_transmis(self):
+        """Un dossier chez le bailleur n'a plus d'échéance de dépôt."""
+        dossier = self._dossier(7)
+        creer_soumission(dossier, self.admin, self.aujourdhui - jours(1))
+        self.assertEqual(
+            notifications.envoyer_rappels_avant_expiration(aujourdhui=self.aujourdhui), 0
+        )
+
+    def test_pas_de_rappel_pour_un_dossier_archive(self):
+        dossier = self._dossier(7)
+        dossier.est_archive = True
+        dossier.save()
+        self.assertEqual(
+            notifications.envoyer_rappels_avant_expiration(aujourdhui=self.aujourdhui), 0
+        )
+
+    def test_pas_de_rappel_apres_expiration(self):
+        """Passé l'échéance, ce sont les alertes de §5 qui prennent le relais."""
+        self._dossier(-3)
+        self.assertEqual(
+            notifications.envoyer_rappels_avant_expiration(aujourdhui=self.aujourdhui), 0
+        )
+
+    @override_settings(RAPPELS_AVANT_EXPIRATION_DEFAUT='')
+    def test_rappels_desactivables(self):
+        self._dossier(7)
+        self.assertEqual(
+            notifications.envoyer_rappels_avant_expiration(aujourdhui=self.aujourdhui), 0
+        )
+
+    def test_jalons_surchargeables_par_projet(self):
+        Parametre.objects.create(
+            cle=Parametre.Cle.RAPPELS_AVANT_EXPIRATION, valeur='30', projet=self.pagdc
+        )
+        self.assertEqual(notifications.jalons_de_rappel(self.pagdc.pk), [30])
+        self.assertEqual(notifications.jalons_de_rappel(self.axis.pk), [15, 7])
+
+    def test_jalon_illisible_ignore_sans_planter(self):
+        Parametre.objects.create(
+            cle=Parametre.Cle.RAPPELS_AVANT_EXPIRATION, valeur='30, sept, 7', projet=self.pagdc
+        )
+        self.assertEqual(notifications.jalons_de_rappel(self.pagdc.pk), [30, 7])
+
+    def test_rappel_sans_responsable_part_au_repli(self):
+        Parametre.objects.create(cle=Parametre.Cle.DESTINATAIRES_DEFAUT, valeur='veille@test.cd')
+        creer_dossier(
+            self.pagdc, self.admin, 'AO-ORPHELIN',
+            date_expiration=self.aujourdhui + jours(7),
+        )
+        notifications.envoyer_rappels_avant_expiration(aujourdhui=self.aujourdhui)
+        self.assertEqual(mail.outbox[0].to, ['veille@test.cd'])
+
+
+class ResumeHebdomadaireTests(BaseNotifications):
+    """§7.3 — bilan consolidé pour les rôles à portée totale."""
+
+    def setUp(self):
+        mail.outbox = []
+
+    def test_adresse_a_la_coordination_et_a_l_administrateur(self):
+        self._dossier_a_evaluer(self.pagdc, 'AO-1', responsable=self.referent)
+        envoyes = notifications.envoyer_resume_hebdomadaire(aujourdhui=self.aujourdhui)
+
+        self.assertEqual(envoyes, 1)
+        self.assertEqual(set(mail.outbox[0].to), {'admin@test.cd', 'coord@test.cd'})
+
+    def test_les_referents_ne_le_recoivent_pas(self):
+        """Ce bilan répond à une question de pilotage, pas de suivi quotidien."""
+        self._dossier_a_evaluer(self.pagdc, 'AO-1')
+        notifications.envoyer_resume_hebdomadaire(aujourdhui=self.aujourdhui)
+        self.assertNotIn('referent@test.cd', mail.outbox[0].to)
+
+    def test_contenu_du_bilan(self):
+        self._dossier_a_evaluer(self.pagdc, 'AO-ALERTE', responsable=self.referent)
+        creer_dossier(
+            self.pagdc, self.admin, 'AO-BIENTOT',
+            date_expiration=self.aujourdhui + jours(3),
+        )
+
+        notifications.envoyer_resume_hebdomadaire(aujourdhui=self.aujourdhui)
+        corps = mail.outbox[0].body
+
+        self.assertIn('ACTIVITÉ DE LA SEMAINE', corps)
+        self.assertIn('AO-ALERTE', corps)
+        self.assertIn('AO-BIENTOT', corps)   # échéance des sept prochains jours
+        self.assertNotIn('{{', corps)
+        self.assertNotIn('{%', corps)
+
+    def test_bilan_envoye_meme_sans_alerte(self):
+        """Savoir que rien ne bloque est une information utile en soi."""
+        creer_dossier(self.pagdc, self.admin, 'AO-CALME',
+                      date_expiration=self.aujourdhui + jours(90))
+        self.assertEqual(
+            notifications.envoyer_resume_hebdomadaire(aujourdhui=self.aujourdhui), 1
+        )
+        self.assertIn('Aucun dossier en alerte', mail.outbox[0].body)
+
+    def test_repli_si_aucun_destinataire_qualifie(self):
+        Parametre.objects.create(cle=Parametre.Cle.DESTINATAIRES_DEFAUT, valeur='veille@test.cd')
+        Utilisateur.objects.filter(
+            role__in=[Utilisateur.Role.ADMIN, Utilisateur.Role.COORDINATION]
+        ).update(notifications_actives=False)
+
+        notifications.envoyer_resume_hebdomadaire(aujourdhui=self.aujourdhui)
+        self.assertEqual(mail.outbox[0].to, ['veille@test.cd'])

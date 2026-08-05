@@ -847,3 +847,101 @@ construction de l'image, entrée du conteneur web, service cron, service de
 sauvegarde. La couche applicative et la base sont, elles, éprouvées.
 
 SQLite n'est plus utilisé nulle part, pas même en développement.
+
+## Extensions de §7.3
+
+La spécification les qualifie de « souhaitables, non prioritaires ». Elles ont
+été livrées après que le socle a été validé sur PostgreSQL, jamais avant.
+
+### Rappels d'anticipation avant expiration
+
+Les alertes de §5 se déclenchent **après** l'échéance : « à évaluer » suppose
+que l'avis a déjà expiré. Ces rappels préviennent en amont, à des jalons
+configurables (15 et 7 jours par défaut), surchargeables par projet.
+
+Trois choix non évidents :
+
+- **Un seul message même si plusieurs jalons sont franchis d'un coup.** Un
+  dossier saisi tardivement, ou dont l'échéance est rapprochée, franchit J-15 et
+  J-7 simultanément. Envoyer deux courriels le même jour, puis un par jour
+  suivant, transformerait le rappel en bruit. Le message porte le jalon le plus
+  serré, et tous les jalons franchis sont marqués comme traités.
+  *Ce cas est un vrai défaut trouvé à l'exécution* : la première version
+  envoyait un rappel par passage, en descendant les jalons un à un.
+- **Aucun rappel pour un dossier déjà transmis au bailleur** : il n'a plus
+  d'échéance de dépôt, rappeler son expiration n'aurait aucun sens.
+- **Une échéance repoussée réarme le jalon** — d'où le champ
+  `date_expiration_visee` sur `RappelEnvoye` : le rappel précédent portait sur
+  une autre date.
+
+### Bilan hebdomadaire
+
+Le résumé quotidien répond à « qu'est-ce qui bloque aujourd'hui ». Le bilan
+hebdomadaire répond à « comment la semaine s'est passée, et que faut-il
+anticiper ». Il s'adresse donc aux rôles à portée totale (ADMIN, COORDINATION)
+et non aux référents, qui n'ont pas à recevoir un état du portefeuille entier.
+
+Il part le jour configuré (`JOUR_RESUME_HEBDOMADAIRE`), décidé dans la commande
+et non dans cron : une seule tâche planifiée quotidienne reste plus simple à
+exploiter que deux entrées cron dont l'une passerait inaperçue si elle échouait.
+
+### Calendrier et colonnes de statut
+
+Ni l'une ni l'autre n'introduit de donnée nouvelle : elles réordonnent ce que la
+liste montre déjà, pour répondre à deux questions différentes — « quand » et
+« où en est-on ».
+
+La grille du calendrier déborde volontairement sur les mois voisins, et la
+requête est élargie d'une semaine de chaque côté : sans cela, les premiers et
+derniers jours paraîtraient vides à tort.
+
+Les colonnes vides sont conservées : leur absence laisserait croire que l'étape
+n'existe pas, alors qu'elle est simplement inoccupée.
+
+### Application installable
+
+Manifeste, icônes (dont une « maskable » avec marge, les systèmes recadrant en
+cercle), et un service worker **volontairement restrictif** : il ne met en cache
+que les fichiers statiques, jamais les pages.
+
+Servir une page de suivi depuis un cache afficherait des échéances et des
+statuts périmés sans que rien ne le signale — exactement le défaut que cette
+application corrige. Sur une liaison lente (§8), le gain se joue de toute façon
+sur la feuille de style et les images, pas sur le HTML.
+
+Deux garde-fous découverts en développement :
+
+- `ManifestStaticFilesStorage` est activé en production : les fichiers statiques
+  portent l'empreinte de leur contenu dans leur nom. Un fichier modifié change
+  donc d'URL, et ni le navigateur ni le service worker ne peuvent servir une
+  version périmée après une mise à jour. Sans cela, une correction de feuille de
+  style resterait invisible pour les postes ayant déjà installé l'application.
+- Le service worker n'est **pas enregistré en développement**, où les fichiers
+  n'ont pas de nom versionné.
+
+La variable `debug` exposée aux gabarits vient d'un processeur de contexte
+maison : celui de Django ne la renseigne que si l'appelant figure dans
+`INTERNAL_IPS`, ce qui aurait rendu le test silencieusement faux.
+
+### Tableau de bord public — désactivé par défaut
+
+Point signalé comme discutable dès la lecture de la spec, et traité en
+conséquence. La page est accessible sans authentification à `/public/`, mais
+`TABLEAU_PUBLIC_ACTIF` vaut **False** par défaut : ouvrir une page publique
+alimentée par des dossiers de passation de marchés demande une décision
+explicite, pas un réglage hérité.
+
+Elle ne contient que des **agrégats**. En sont exclus, et des tests le
+vérifient nommément :
+
+| Exclu | Motif |
+|---|---|
+| Références et intitulés | désignent des marchés en cours, permettraient un suivi nominatif depuis l'extérieur |
+| Noms des responsables | donnée personnelle, sans objet ici |
+| Dates d'expiration, d'évaluation, de transmission | calendrier interne exploitable par un soumissionnaire |
+| Observations et motifs de rejet | appréciations internes |
+| Navigation applicative | ne pas exposer la structure de l'application |
+
+La page répond à « le portefeuille est-il tenu ? », jamais à « où en est tel
+dossier ? ». Le gabarit est autonome, sans `base.html`, pour qu'aucun ajout
+ultérieur à la navigation ne s'y retrouve par inadvertance.

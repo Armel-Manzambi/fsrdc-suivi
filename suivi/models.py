@@ -58,6 +58,10 @@ class Parametre(models.Model):
         )
         HEURE_ENVOI_RESUME = 'HEURE_ENVOI_RESUME', 'Heure d’envoi du résumé quotidien (HH:MM)'
         DESTINATAIRES_DEFAUT = 'DESTINATAIRES_DEFAUT', 'Destinataires par défaut (e-mails séparés par virgule)'
+        RAPPELS_AVANT_EXPIRATION = (
+            'RAPPELS_AVANT_EXPIRATION',
+            'Rappels avant expiration (jours, séparés par virgule — ex. 30,15,7)',
+        )
 
     cle = models.CharField('clé', max_length=50, choices=Cle.choices)
     valeur = models.CharField('valeur', max_length=255)
@@ -258,6 +262,42 @@ class EvenementDossier(models.Model):
 
     def __str__(self):
         return f'{self.get_type_evenement_display()} — {self.dossier} — {self.horodatage:%d/%m/%Y %H:%M}'
+
+
+class RappelEnvoye(models.Model):
+    """
+    Trace d'un rappel secondaire déjà envoyé pour un dossier (§7.3).
+
+    Les alertes de §5 signalent qu'une échéance est **dépassée** ; ces rappels
+    préviennent en amont, à des jalons choisis (30, 15, 7 jours avant
+    l'expiration). Sans mémoire, le rappel repartirait à chaque passage de la
+    tâche planifiée et finirait ignoré — le même écueil que pour les alertes.
+
+    La contrainte d'unicité (dossier, jours_avant) est ce qui garantit
+    l'envoi unique ; supprimer ces lignes suffit à réarmer les rappels si la
+    date d'expiration change.
+    """
+
+    dossier = models.ForeignKey(Dossier, on_delete=models.CASCADE, related_name='rappels')
+    jours_avant = models.PositiveIntegerField('jalon (jours avant expiration)')
+    date_expiration_visee = models.DateField(
+        'date d’expiration au moment de l’envoi',
+        help_text='Permet de réarmer le rappel si l’échéance est repoussée.',
+    )
+    date_envoi = models.DateTimeField('envoyé le', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'rappel envoyé'
+        verbose_name_plural = 'rappels envoyés'
+        ordering = ['dossier', '-jours_avant']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['dossier', 'jours_avant'], name='unique_rappel_par_jalon'
+            )
+        ]
+
+    def __str__(self):
+        return f'{self.dossier.reference} — rappel J-{self.jours_avant}'
 
 
 class OffreDetectee(models.Model):

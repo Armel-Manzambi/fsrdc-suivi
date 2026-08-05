@@ -6,6 +6,8 @@ construit son propre filtre par projet (§3). Un dossier hors portée renvoie
 404, jamais 403.
 """
 
+import datetime
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -18,7 +20,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from comptes import permissions
-from suivi import audit, exports, saisie_guidee, selecteurs, site_public
+from suivi import audit, exports, saisie_guidee, selecteurs, site_public, vues_alternatives
 from suivi.audit import ModificationConcurrente
 from suivi.forms import (
     ArchivageForm,
@@ -111,6 +113,128 @@ def liste_dossiers(request):
     if request.headers.get('HX-Request'):
         return render(request, 'suivi/partiels/tableau_dossiers.html', contexte)
     return render(request, 'suivi/liste_dossiers.html', contexte)
+
+
+def tableau_public(request):
+    """
+    Tableau de bord public, sans compte nominatif (§7.3).
+
+    **Désactivé par défaut** (`TABLEAU_PUBLIC_ACTIF`). Ouvrir sans
+    authentification une page alimentée par des dossiers de passation de
+    marchés demande une décision explicite, pas un réglage hérité.
+
+    Ce qui y figure : uniquement des **agrégats**. Nombre de dossiers par
+    statut et par projet, délais moyens, taux de validation.
+
+    Ce qui n'y figure jamais, et pourquoi :
+
+    - références et intitulés — ils désignent des marchés en cours et
+      permettraient de suivre nominativement un dossier de l'extérieur ;
+    - noms des responsables — donnée personnelle, sans objet ici ;
+    - dates d'évaluation et de transmission au bailleur — calendrier interne
+      dont la divulgation pourrait être exploitée par un soumissionnaire ;
+    - observations et motifs de rejet — appréciations internes.
+
+    Autrement dit : la page répond à « le portefeuille est-il tenu ? », jamais
+    à « où en est tel dossier ? ».
+    """
+    if not settings.TABLEAU_PUBLIC_ACTIF:
+        raise Http404
+
+    dossiers = (
+        Dossier.objects.filter(est_archive=False)
+        .select_related('projet')
+        .prefetch_related('soumissions')
+    )
+    indicateurs = calculer_indicateurs(dossiers)
+
+    maximum = max((c['nombre'] for c in indicateurs.repartition), default=0)
+    for compteur in indicateurs.repartition:
+        compteur['proportion'] = round(100 * compteur['nombre'] / maximum) if maximum else 0
+
+    reponse = render(
+        request,
+        'suivi/tableau_public.html',
+        {
+            'indicateurs': indicateurs,
+            'aujourdhui': timezone.localdate(),
+            'organisation': settings.TABLEAU_PUBLIC_ORGANISATION,
+        },
+    )
+    # Page anonyme et purement agrégée : elle peut être mise en cache, ce qui
+    # évite de recalculer les indicateurs à chaque visite extérieure.
+    reponse['Cache-Control'] = f'public, max-age={settings.TABLEAU_PUBLIC_CACHE_SECONDES}'
+    # Aucun contenu personnalisé : rien ne doit être indexé comme tel, mais la
+    # page n'a pas non plus vocation à être masquée aux moteurs.
+    reponse['X-Robots-Tag'] = 'noarchive'
+    return reponse
+
+
+@login_required
+def calendrier_dossiers(request):
+    """Calendrier mensuel des échéances (§7.3), dans la portée de l'utilisateur."""
+    aujourdhui = timezone.localdate()
+    try:
+        annee = int(request.GET.get('annee', aujourdhui.year))
+        mois = int(request.GET.get('mois', aujourdhui.month))
+        if not 1 <= mois <= 12 or not 2000 <= annee <= 2100:
+            raise ValueError
+    except (TypeError, ValueError):
+        annee, mois = aujourdhui.year, aujourdhui.month
+
+    debut, fin = vues_alternatives.periode_du_mois(annee, mois)
+
+    # La grille déborde sur les mois voisins : on élargit la requête d'une
+    # semaine de chaque côté pour que ces cases ne paraissent pas vides à tort.
+    marge = datetime.timedelta(days=7)
+    dossiers = selecteurs.decorer_statuts(
+        permissions.dossiers_visibles(request.user)
+        .filter(date_expiration__gte=debut - marge, date_expiration__lte=fin + marge)
+        .select_related('projet', 'responsable')
+        .prefetch_related('soumissions')
+    )
+
+    precedent = vues_alternatives.mois_precedent(annee, mois)
+    suivant = vues_alternatives.mois_suivant(annee, mois)
+
+    return render(
+        request,
+        'suivi/calendrier.html',
+        {
+            'grille': vues_alternatives.construire_calendrier(
+                dossiers, annee, mois, aujourdhui
+            ),
+            'jours': vues_alternatives.JOURS_FRANCAIS,
+            'libelle_mois': vues_alternatives.libelle_mois(annee, mois),
+            'precedent': {'annee': precedent[0], 'mois': precedent[1],
+                          'libelle': vues_alternatives.libelle_mois(*precedent)},
+            'suivant': {'annee': suivant[0], 'mois': suivant[1],
+                        'libelle': vues_alternatives.libelle_mois(*suivant)},
+            'aujourdhui': aujourdhui,
+            'nombre': sum(1 for d in dossiers if debut <= d.date_expiration <= fin),
+        },
+    )
+
+
+@login_required
+def colonnes_statut(request):
+    """Tableau par colonnes de statut (§7.3) — vue de pilotage du portefeuille."""
+    from suivi.statuts import ORDRE_AFFICHAGE
+
+    dossiers = selecteurs.decorer_statuts(
+        permissions.dossiers_visibles(request.user)
+        .select_related('projet', 'responsable')
+        .prefetch_related('soumissions')
+    )
+
+    return render(
+        request,
+        'suivi/colonnes_statut.html',
+        {
+            'colonnes': vues_alternatives.repartir_par_statut(dossiers, ORDRE_AFFICHAGE),
+            'total': len(dossiers),
+        },
+    )
 
 
 def _resume_filtres(formulaire):

@@ -6,7 +6,10 @@ app_name = 'suivi'
 
 urlpatterns = [
     path('', views.tableau_de_bord, name='tableau_de_bord'),
+    path('public/', views.tableau_public, name='tableau_public'),
     path('dossiers/', views.liste_dossiers, name='liste_dossiers'),
+    path('dossiers/calendrier/', views.calendrier_dossiers, name='calendrier_dossiers'),
+    path('dossiers/colonnes/', views.colonnes_statut, name='colonnes_statut'),
     path('dossiers/nouveau/', views.creer_dossier, name='creer_dossier'),
     path('dossiers/assistant/', views.creer_dossier_guide, name='creer_dossier_guide_debut'),
     path('dossiers/assistant/<str:etape>/', views.creer_dossier_guide, name='creer_dossier_guide'),

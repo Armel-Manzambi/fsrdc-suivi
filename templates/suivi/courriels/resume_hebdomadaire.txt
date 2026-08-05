@@ -1,0 +1,43 @@
+{% autoescape off %}Bilan hebdomadaire — du {{ debut|date:"d/m/Y" }} au {{ aujourdhui|date:"d/m/Y" }}
+
+ACTIVITÉ DE LA SEMAINE
+
+  Dossiers créés                     : {{ crees }}
+  Transmissions au bailleur          : {{ transmis }}
+  Réactions du bailleur enregistrées : {{ reactions }}
+  Mouvements au journal d’audit      : {{ evenements }}
+
+SITUATION DU PORTEFEUILLE
+
+  Dossiers suivis                    : {{ indicateurs.total }}
+  Dossiers en alerte                 : {{ indicateurs.en_alerte }}
+  Délai moyen d’évaluation           : {% if indicateurs.delai_moyen_evaluation %}{{ indicateurs.delai_moyen_evaluation }} jours{% else %}non calculable{% endif %}
+  Délai moyen de réaction du bailleur: {% if indicateurs.delai_moyen_reaction %}{{ indicateurs.delai_moyen_reaction }} jours{% else %}non calculable{% endif %}
+  Taux de dossiers validés           : {% if indicateurs.taux_validation is not None %}{{ indicateurs.taux_validation }} %{% else %}non calculable{% endif %}
+  Dossiers rejetés au moins une fois : {{ indicateurs.dossiers_avec_rejet }}
+{% if lignes_alerte %}
+DOSSIERS EN ALERTE ({{ lignes_alerte|length }})
+{% for ligne in lignes_alerte %}  - [{{ ligne.projet }}] {{ ligne.reference }} — {{ ligne.statut }}
+    {{ ligne.intitule|truncatechars:64 }}
+    Responsable : {% if ligne.responsable %}{{ ligne.responsable }}{% else %}NON ASSIGNÉ{% endif %}
+{% endfor %}{% else %}
+Aucun dossier en alerte. Rien ne demande d’action immédiate.
+{% endif %}
+{% if prochaines %}
+ÉCHÉANCES DES SEPT PROCHAINS JOURS ({{ prochaines|length }})
+{% for dossier in prochaines %}  - {{ dossier.date_expiration|date:"d/m/Y" }} · [{{ dossier.projet.code }}] {{ dossier.reference }}
+    {{ dossier.intitule|truncatechars:64 }}
+{% endfor %}{% else %}
+Aucune échéance dans les sept prochains jours.
+{% endif %}
+{% if a_rattacher %}
+{{ a_rattacher }} offre(s) publiée(s) sur le site attendent d’être rattachées à
+un projet. Tant qu’elles ne le sont pas, elles échappent au suivi et aux alertes.
+{% endif %}
+RÉPARTITION PAR PROJET
+{% for ligne in indicateurs.par_projet %}  {{ ligne.code }} : {{ ligne.dossiers }} dossier(s), {{ ligne.en_alerte }} en alerte, {{ ligne.valides }} validé(s)
+{% endfor %}
+---
+Message automatique du Fonds Social de la République Démocratique du Congo.
+Ce bilan est adressé à la Coordination et à l’administrateur.
+{% endautoescape %}

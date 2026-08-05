@@ -14,6 +14,7 @@ liaison lente (§8), rouvrir une connexion par message multiplierait la durée
 d'exécution.
 """
 
+from django.conf import settings
 from django.core.mail import get_connection
 from django.core.management.base import BaseCommand
 from django.utils import timezone
@@ -33,6 +34,14 @@ class Command(BaseCommand):
             '--alertes-seulement', action='store_true',
             help="N'envoyer que les notifications immédiates de passage en alerte.",
         )
+        parseur.add_argument(
+            '--hebdomadaire', action='store_true',
+            help="Forcer l'envoi du bilan hebdomadaire, quel que soit le jour.",
+        )
+        parseur.add_argument(
+            '--sans-rappels', action='store_true',
+            help="Ne pas envoyer les rappels d'anticipation avant expiration.",
+        )
 
     def handle(self, *args, **options):
         aujourdhui = timezone.localdate()
@@ -40,7 +49,7 @@ class Command(BaseCommand):
         connexion.open()
 
         try:
-            alertes = resume = 0
+            alertes = resume = rappels = hebdomadaire = 0
 
             if not options['resume_seulement']:
                 alertes = notifications.notifier_nouvelles_alertes(
@@ -50,10 +59,23 @@ class Command(BaseCommand):
                 resume = notifications.envoyer_resume_quotidien(
                     aujourdhui=aujourdhui, connexion=connexion
                 )
+            if not (options['alertes_seulement'] or options['sans_rappels']):
+                rappels = notifications.envoyer_rappels_avant_expiration(
+                    aujourdhui=aujourdhui, connexion=connexion
+                )
+
+            # Le bilan hebdomadaire part le jour configuré ; la commande étant
+            # planifiée quotidiennement, c'est ici qu'on décide, pas dans cron.
+            jour_prevu = aujourdhui.weekday() == settings.JOUR_RESUME_HEBDOMADAIRE
+            if options['hebdomadaire'] or (jour_prevu and not options['alertes_seulement']):
+                hebdomadaire = notifications.envoyer_resume_hebdomadaire(
+                    aujourdhui=aujourdhui, connexion=connexion
+                )
         finally:
             connexion.close()
 
         self.stdout.write(self.style.SUCCESS(
             f'Notifications du {aujourdhui:%d/%m/%Y} : '
-            f'{alertes} alerte(s) immédiate(s), {resume} message(s) de résumé.'
+            f'{alertes} alerte(s) immédiate(s), {resume} message(s) de résumé, '
+            f'{rappels} rappel(s) d’anticipation, {hebdomadaire} bilan(s) hebdomadaire(s).'
         ))

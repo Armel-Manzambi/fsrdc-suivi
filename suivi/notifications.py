@@ -15,6 +15,9 @@ erreur silencieuse à cet endroit reviendrait à ne prévenir personne, c'est-à
 à reproduire le défaut que l'application doit corriger.
 """
 
+import datetime
+import logging
+
 from django.conf import settings
 from django.core.mail import EmailMessage, get_connection
 from django.db.models import Q
@@ -24,6 +27,8 @@ from django.utils import timezone
 from comptes.models import Utilisateur
 from suivi.models import Dossier, Parametre
 from suivi.statuts import LIBELLES, STATUTS_ALERTE, ResolveurDelais, calculer_statut
+
+journal = logging.getLogger(__name__)
 
 
 def destinataires_par_defaut():
@@ -259,6 +264,187 @@ def notifier_nouvelles_alertes(aujourdhui=None, connexion=None):
     Dossier.objects.filter(~Q(alerte_notifiee='')).exclude(
         pk__in=en_alerte_maintenant
     ).update(alerte_notifiee='', date_alerte_notifiee=None)
+
+    return envoyes
+
+
+def envoyer_resume_hebdomadaire(aujourdhui=None, connexion=None):
+    """
+    Bilan hebdomadaire consolidé pour la Coordination et l'administrateur (§7.3).
+
+    Le résumé quotidien répond à « qu'est-ce qui bloque aujourd'hui » ; celui-ci
+    répond à « comment la semaine s'est passée, et que faut-il anticiper ». Il
+    s'adresse donc aux rôles à portée totale, pas aux référents de projet.
+    """
+    from suivi.indicateurs import calculer_indicateurs
+    from suivi.models import EvenementDossier, Soumission
+    from suivi.site_public import offres_a_rattacher
+
+    aujourdhui = aujourdhui or timezone.localdate()
+    connexion = connexion or get_connection()
+    debut = aujourdhui - datetime.timedelta(days=7)
+
+    destinataires = list(
+        utilisateurs_notifiables()
+        .filter(role__in=[Utilisateur.Role.ADMIN, Utilisateur.Role.COORDINATION])
+        .values_list('email', flat=True)
+    )
+    if not destinataires:
+        destinataires = destinataires_par_defaut()
+    if not destinataires:
+        return 0
+
+    dossiers = Dossier.objects.filter(est_archive=False)
+    indicateurs = calculer_indicateurs(
+        dossiers.select_related('projet').prefetch_related('soumissions'), aujourdhui
+    )
+
+    alertes = dossiers_en_alerte(aujourdhui=aujourdhui)
+
+    # Échéances de la semaine à venir : ce qui va arriver, pas ce qui est passé.
+    prochaines = (
+        dossiers.filter(
+            date_expiration__gte=aujourdhui,
+            date_expiration__lte=aujourdhui + datetime.timedelta(days=7),
+        )
+        .select_related('projet', 'responsable')
+        .order_by('date_expiration')
+    )
+
+    contexte = {
+        'debut': debut,
+        'aujourdhui': aujourdhui,
+        'indicateurs': indicateurs,
+        'lignes_alerte': _lignes(alertes),
+        'prochaines': prochaines,
+        'crees': dossiers.filter(date_creation__date__gte=debut).count(),
+        'transmis': Soumission.objects.filter(date_envoi__gte=debut).count(),
+        'reactions': Soumission.objects.filter(date_reaction__gte=debut).count(),
+        'evenements': EvenementDossier.objects.filter(horodatage__date__gte=debut).count(),
+        'a_rattacher': offres_a_rattacher().count(),
+    }
+
+    return _envoyer(
+        sujet=f'[FSRDC] Bilan hebdomadaire au {aujourdhui:%d/%m/%Y}',
+        gabarit='suivi/courriels/resume_hebdomadaire.txt',
+        contexte=contexte,
+        destinataires=destinataires,
+        connexion=connexion,
+    )
+
+
+def jalons_de_rappel(projet_id=None):
+    """
+    Jalons de rappel avant expiration, en jours (§7.3).
+
+    Résolution identique aux délais : valeur du projet si définie, sinon
+    globale, sinon la configuration. Une liste vide désactive les rappels.
+    """
+    parametre = (
+        Parametre.objects.filter(
+            cle=Parametre.Cle.RAPPELS_AVANT_EXPIRATION, projet_id=projet_id
+        ).first()
+        if projet_id
+        else None
+    )
+    if parametre is None:
+        parametre = Parametre.objects.filter(
+            cle=Parametre.Cle.RAPPELS_AVANT_EXPIRATION, projet__isnull=True
+        ).first()
+
+    brut = parametre.valeur if parametre else settings.RAPPELS_AVANT_EXPIRATION_DEFAUT
+
+    jalons = set()
+    for morceau in str(brut).split(','):
+        morceau = morceau.strip()
+        if not morceau:
+            continue
+        try:
+            jour = int(morceau)
+        except ValueError:
+            # Une saisie erronée ne doit pas empêcher les autres rappels.
+            journal.warning('Jalon de rappel illisible ignoré : %r', morceau)
+            continue
+        if jour > 0:
+            jalons.add(jour)
+    # Du plus lointain au plus proche : si plusieurs jalons tombent le même
+    # jour, c'est le plus urgent qui doit être retenu.
+    return sorted(jalons, reverse=True)
+
+
+def envoyer_rappels_avant_expiration(aujourdhui=None, connexion=None):
+    """
+    Rappels en amont de l'expiration (§7.3), aux jalons configurés.
+
+    Complète les alertes de §5, qui ne se déclenchent qu'une fois l'échéance
+    dépassée. Un rappel n'est envoyé qu'une fois par jalon et par dossier ;
+    il se réarme si la date d'expiration est repoussée.
+    """
+    from suivi.models import RappelEnvoye
+
+    aujourdhui = aujourdhui or timezone.localdate()
+    connexion = connexion or get_connection()
+    envoyes = 0
+
+    dossiers = (
+        Dossier.objects.filter(est_archive=False, date_expiration__gte=aujourdhui)
+        .select_related('projet', 'responsable')
+        .prefetch_related('soumissions', 'rappels')
+    )
+
+    for dossier in dossiers:
+        # Un dossier déjà transmis au bailleur n'a plus d'échéance de dépôt :
+        # rappeler son expiration n'aurait aucun sens.
+        if dossier.soumission_courante is not None:
+            continue
+
+        restants = (dossier.date_expiration - aujourdhui).days
+        deja_faits = {r.jours_avant: r for r in dossier.rappels.all()}
+
+        def reste_a_faire(jalon):
+            precedent = deja_faits.get(jalon)
+            # Une échéance repoussée réarme le jalon : le rappel précédent
+            # portait sur une autre date.
+            return not (
+                precedent and precedent.date_expiration_visee == dossier.date_expiration
+            )
+
+        franchis = [
+            jalon
+            for jalon in jalons_de_rappel(dossier.projet_id)
+            if restants <= jalon and reste_a_faire(jalon)
+        ]
+        if not franchis:
+            continue
+
+        # Plusieurs jalons peuvent être franchis en une fois — dossier saisi
+        # tardivement, ou échéance rapprochée. On n'envoie **qu'un** message,
+        # celui du jalon le plus serré, et on marque tous les autres comme
+        # traités : les rappeler ensuite n'aurait plus aucun sens.
+        jalon_retenu = min(franchis)
+
+        envoyes += _envoyer(
+            sujet=(
+                f'[FSRDC] Expire dans {restants} jour{"s" if restants > 1 else ""} — '
+                f'{dossier.reference}'
+                if restants > 0
+                else f'[FSRDC] Expire aujourd’hui — {dossier.reference}'
+            ),
+            gabarit='suivi/courriels/rappel_expiration.txt',
+            contexte={
+                'dossier': dossier,
+                'jours_restants': restants,
+                'jalon': jalon_retenu,
+                'aujourdhui': aujourdhui,
+            },
+            destinataires=destinataires_pour_dossier(dossier),
+            connexion=connexion,
+        )
+        for jalon in franchis:
+            RappelEnvoye.objects.update_or_create(
+                dossier=dossier, jours_avant=jalon,
+                defaults={'date_expiration_visee': dossier.date_expiration},
+            )
 
     return envoyes
 

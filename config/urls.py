@@ -1,29 +1,33 @@
 """
-URL configuration for config project.
+Routes de l'application.
 
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/5.2/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.urls import include, path
-    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
+L'administration Django reste accessible, mais les écrans courants (dossiers,
+projets, comptes) ont leurs propres vues en français : voir DECISIONS.md.
 """
+
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
+from django.views.generic import RedirectView
 
 urlpatterns = [
+    # Le service worker doit être servi depuis la racine : son périmètre
+    # d'action est limité au dossier dont il provient. Sous /static/, il ne
+    # couvrirait que /static/ et n'aurait aucun effet sur les pages.
+    path(
+        'service-worker.js',
+        RedirectView.as_view(
+            url=settings.STATIC_URL + 'js/service-worker.js', permanent=False
+        ),
+        name='service_worker',
+    ),
     path('admin/', admin.site.urls),
     path('comptes/', include('comptes.urls')),
     path('', include('suivi.urls')),
 ]
 
 if settings.DEBUG:
+    # En production, les fichiers déposés ne sont **jamais** servis directement :
+    # ils passent par une vue qui vérifie la portée (voir suivi/views.py).
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

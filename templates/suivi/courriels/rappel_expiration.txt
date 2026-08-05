@@ -1,0 +1,19 @@
+{% autoescape off %}Bonjour,
+
+{% if jours_restants > 0 %}L’avis suivant expire dans {{ jours_restants }} jour{{ jours_restants|pluralize }}.{% else %}L’avis suivant expire aujourd’hui.{% endif %}
+
+  Projet      : {{ dossier.projet.code }} — {{ dossier.projet.libelle }}
+  Référence   : {{ dossier.reference }}
+  Intitulé    : {{ dossier.intitule }}
+  Type        : {{ dossier.get_type_display }}
+  Expiration  : {{ dossier.date_expiration|date:"d/m/Y" }}
+{% if dossier.responsable %}  Responsable : {{ dossier.responsable.nom_complet }}
+{% else %}  Responsable : AUCUN — ce dossier n’est assigné à personne.
+{% endif %}
+Ce message est un rappel d’anticipation : il ne signale pas un retard, mais
+laisse le temps de préparer l’évaluation qui suivra l’expiration.
+
+---
+Message automatique du Fonds Social de la République Démocratique du Congo,
+envoyé le {{ aujourdhui|date:"d/m/Y" }}.
+{% endautoescape %}

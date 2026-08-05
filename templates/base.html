@@ -6,6 +6,15 @@
   <title>{% block titre %}Suivi des dossiers{% endblock %} — FSRDC</title>
   <link rel="icon" type="image/png" href="{% static 'img/fsrdc-favicon.png' %}">
   <link rel="stylesheet" href="{% static 'css/fsrdc.css' %}">
+
+  {% comment %}
+    Application installable (§7.3). Le service worker ne met en cache que les
+    ressources statiques : servir une page de suivi depuis un cache afficherait
+    des échéances périmées sans le signaler.
+  {% endcomment %}
+  <link rel="manifest" href="{% static 'manifeste.json' %}">
+  <meta name="theme-color" content="#1F4E9C">
+  <link rel="apple-touch-icon" href="{% static 'img/fsrdc-icone-192.png' %}">
   {% comment %}
     HTMX servi localement et non depuis un CDN : la connectivité peut être
     coupée ou filtrée, et une page ne doit pas dépendre d'un tiers (§8).
@@ -42,6 +51,8 @@
       <ul>
         <li><a href="{% url 'suivi:tableau_de_bord' %}">Tableau de bord</a></li>
         <li><a href="{% url 'suivi:liste_dossiers' %}">Dossiers</a></li>
+        <li><a href="{% url 'suivi:calendrier_dossiers' %}">Calendrier</a></li>
+        <li><a href="{% url 'suivi:colonnes_statut' %}">Colonnes</a></li>
         {% if user.role != 'LECTEUR' %}
           <li>
             <a href="{% url 'suivi:offres_detectees' %}">
@@ -75,5 +86,28 @@
   <footer class="pied">
     Fonds Social de la République Démocratique du Congo
   </footer>
+
+  {% comment %}
+    Enregistrement du service worker, en production seulement.
+
+    En développement les fichiers statiques n'ont pas de nom versionné : un
+    cache servirait des feuilles de style périmées à chaque modification, ce
+    qui est exactement le piège rencontré en écrivant cet écran.
+
+    Le fichier est servi depuis la racine pour couvrir tout le site — un
+    service worker ne s'applique qu'au dossier dont il provient.
+  {% endcomment %}
+  {% if not debug %}
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('/service-worker.js').catch(function () {
+            // Un échec d'enregistrement ne doit rien casser : l'application
+            // fonctionne intégralement sans service worker.
+          });
+        });
+      }
+    </script>
+  {% endif %}
 </body>
 </html>
