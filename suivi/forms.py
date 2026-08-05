@@ -14,11 +14,11 @@ from django.conf import settings
 from django.utils import timezone
 
 from comptes import permissions
-from suivi.models import Dossier, PieceJointe, Projet, Relance, Soumission
+from suivi.models import Dossier, Parametre, PieceJointe, Projet, Relance, Soumission
+from suivi.statuts import LIBELLES, ORDRE_AFFICHAGE
 
 # Extensions acceptées, recoupées avec le type MIME déclaré (§4).
 EXTENSIONS_AUTORISEES = {'.pdf', '.docx', '.xlsx', '.png', '.jpg', '.jpeg'}
-from suivi.statuts import LIBELLES, ORDRE_AFFICHAGE
 
 # Une date d'il y a plus de dix ans ou dans plus de dix ans est presque
 # toujours une faute de frappe sur l'année (2016 pour 2026, par exemple).
@@ -221,6 +221,117 @@ class ReactionBailleurForm(forms.ModelForm):
                 "avant resoumission.",
             )
         return donnees
+
+
+class ProjetForm(forms.ModelForm):
+    """
+    Création et modification d'un projet, avec ses délais propres (§6, §7.1).
+
+    Les quatre délais sont présentés comme des champs facultatifs du projet
+    plutôt que comme des lignes `Parametre` à saisir séparément : demander à un
+    utilisateur de comprendre une table clé/valeur pour régler un délai serait
+    exactement l'« intervention technique » que §7.1 veut éviter. La conversion
+    en `Parametre` est faite à l'enregistrement.
+    """
+
+    DELAIS = [
+        ('delai_avant_evaluation', Parametre.Cle.DELAI_AVANT_EVALUATION,
+         "Délai avant évaluation (jours)",
+         "Après l'expiration d'un avis, temps laissé avant que l'évaluation ne "
+         "soit signalée comme à lancer."),
+        ('delai_relance_bailleur', Parametre.Cle.DELAI_RELANCE_BAILLEUR,
+         'Délai de relance du bailleur (jours)',
+         "Sans réaction du bailleur passé ce délai, le dossier passe en alerte."),
+        ('preavis_expiration', Parametre.Cle.PREAVIS_EXPIRATION,
+         "Préavis avant expiration (jours)",
+         "Combien de jours à l'avance signaler qu'un avis va expirer."),
+        ('delai_correction_resoumission', Parametre.Cle.DELAI_CORRECTION_RESOUMISSION,
+         'Délai de correction après rejet (jours)',
+         "Après un rejet du bailleur, temps laissé pour corriger et resoumettre."),
+    ]
+
+    class Meta:
+        model = Projet
+        fields = ['code', 'libelle', 'bailleur', 'actif']
+        labels = {
+            'code': 'Sigle',
+            'libelle': 'Libellé complet',
+            'bailleur': 'Bailleur',
+            'actif': 'Projet actif',
+        }
+        help_texts = {
+            'code': "Sigle court et unique, par exemple PAGDC. Il apparaît dans "
+                    "les listes et les exports.",
+            'actif': "Un projet inactif reste consultable, mais n'est plus proposé "
+                     "à la création de dossiers.",
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        for nom, cle, libelle, aide in self.DELAIS:
+            self.fields[nom] = forms.IntegerField(
+                label=libelle, required=False, min_value=0, max_value=365,
+                help_text=aide,
+            )
+
+        if self.instance.pk:
+            surcharges = {
+                p.cle: p.valeur
+                for p in Parametre.objects.filter(projet=self.instance)
+            }
+            for nom, cle, _, _ in self.DELAIS:
+                if cle in surcharges:
+                    try:
+                        self.fields[nom].initial = int(surcharges[cle])
+                    except (TypeError, ValueError):
+                        pass
+
+        # Rappelle la valeur qui s'appliquera si le champ est laissé vide.
+        from suivi.statuts import delais_par_defaut
+
+        defauts = delais_par_defaut()
+        globaux = {
+            p.cle: p.valeur
+            for p in Parametre.objects.filter(projet__isnull=True)
+        }
+        correspondance = {
+            Parametre.Cle.DELAI_AVANT_EVALUATION: defauts.avant_evaluation,
+            Parametre.Cle.DELAI_RELANCE_BAILLEUR: defauts.relance_bailleur,
+            Parametre.Cle.PREAVIS_EXPIRATION: defauts.preavis_expiration,
+            Parametre.Cle.DELAI_CORRECTION_RESOUMISSION: defauts.correction_resoumission,
+        }
+        for nom, cle, _, aide in self.DELAIS:
+            valeur = globaux.get(cle, correspondance[cle])
+            self.fields[nom].help_text = (
+                f'{aide} Laisser vide pour utiliser la valeur générale ({valeur} jours).'
+            )
+
+    def clean_code(self):
+        code = self.cleaned_data['code'].strip().upper()
+        doublons = Projet.objects.filter(code__iexact=code)
+        if self.instance.pk:
+            doublons = doublons.exclude(pk=self.instance.pk)
+        if doublons.exists():
+            raise forms.ValidationError(f'Le sigle « {code} » est déjà utilisé.')
+        return code
+
+    def enregistrer_delais(self, projet):
+        """
+        Aligne les lignes `Parametre` du projet sur les champs du formulaire.
+
+        Un champ vidé supprime la surcharge : le projet revient à la valeur
+        générale, ce qui est le comportement attendu et évite de laisser
+        traîner un réglage invisible.
+        """
+        for nom, cle, _, _ in self.DELAIS:
+            valeur = self.cleaned_data.get(nom)
+            if valeur is None:
+                Parametre.objects.filter(projet=projet, cle=cle).delete()
+            else:
+                Parametre.objects.update_or_create(
+                    projet=projet, cle=cle, defaults={'valeur': str(valeur)}
+                )
 
 
 class PieceJointeForm(forms.ModelForm):

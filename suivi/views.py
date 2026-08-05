@@ -12,6 +12,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.db.models import Count, Q
 from django.http import FileResponse, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -24,12 +25,13 @@ from suivi.forms import (
     DossierForm,
     FiltreDossiersForm,
     PieceJointeForm,
+    ProjetForm,
     ReactionBailleurForm,
     RelanceForm,
     TransmissionForm,
 )
 from suivi.indicateurs import calculer_indicateurs
-from suivi.models import Dossier, OffreDetectee, PieceJointe
+from suivi.models import Dossier, OffreDetectee, PieceJointe, Projet
 from suivi.statuts import ResolveurDelais, calculer_statut
 
 DOSSIERS_PAR_PAGE = 25
@@ -447,6 +449,80 @@ def enregistrer_reaction(request, pk):
         request,
         'suivi/enregistrer_reaction.html',
         {'formulaire': formulaire, 'dossier': dossier, 'soumission': soumission},
+    )
+
+
+@login_required
+def liste_projets(request):
+    """
+    Gestion des projets sans passer par l'administration Django (§7.1).
+
+    L'admin Django ferait techniquement l'affaire, mais il est partiellement en
+    anglais, ne suit pas l'identité visuelle du Fonds, et expose la table
+    `Parametre` brute — ce que §7.1 appelle une « intervention technique ».
+    """
+    if not permissions.peut_gerer_projets(request.user):
+        raise PermissionDenied(
+            'La gestion des projets est réservée à l’administrateur de l’application.'
+        )
+
+    projets = Projet.objects.annotate(
+        nombre_dossiers=Count('dossiers', filter=Q(dossiers__est_archive=False))
+    ).prefetch_related('parametres')
+
+    return render(request, 'suivi/liste_projets.html', {'projets': projets})
+
+
+@login_required
+def creer_projet(request):
+    if not permissions.peut_gerer_projets(request.user):
+        raise PermissionDenied('La gestion des projets est réservée à l’administrateur.')
+
+    if request.method == 'POST':
+        formulaire = ProjetForm(request.POST)
+        if formulaire.is_valid():
+            with transaction.atomic():
+                projet = formulaire.save()
+                formulaire.enregistrer_delais(projet)
+            messages.success(request, f'Le projet {projet.code} a été créé.')
+            return redirect('suivi:liste_projets')
+    else:
+        formulaire = ProjetForm()
+
+    return render(
+        request,
+        'suivi/formulaire_projet.html',
+        {'formulaire': formulaire, 'titre': 'Nouveau projet'},
+    )
+
+
+@login_required
+def modifier_projet(request, pk):
+    if not permissions.peut_gerer_projets(request.user):
+        raise PermissionDenied('La gestion des projets est réservée à l’administrateur.')
+
+    projet = get_object_or_404(Projet, pk=pk)
+
+    if request.method == 'POST':
+        formulaire = ProjetForm(request.POST, instance=projet)
+        if formulaire.is_valid():
+            with transaction.atomic():
+                projet = formulaire.save()
+                formulaire.enregistrer_delais(projet)
+            messages.success(request, f'Le projet {projet.code} a été modifié.')
+            return redirect('suivi:liste_projets')
+    else:
+        formulaire = ProjetForm(instance=projet)
+
+    return render(
+        request,
+        'suivi/formulaire_projet.html',
+        {
+            'formulaire': formulaire,
+            'projet': projet,
+            'titre': f'Modifier le projet {projet.code}',
+            'nombre_dossiers': projet.dossiers.filter(est_archive=False).count(),
+        },
     )
 
 

@@ -103,6 +103,18 @@ codée en dur dans le projet — en particulier les délais métier (§6) ont un
 valeur de repli configurable, surchargeable par projet depuis l'admin
 (`Parametre`).
 
+## Gestion des projets
+
+**Administration → Projets** (réservé au rôle `ADMIN`) : créer un projet,
+modifier son libellé et son bailleur, le désactiver, et régler ses **délais
+propres** — les bailleurs n'ayant pas tous les mêmes délais de non-objection.
+
+Un délai laissé vide suit la valeur générale ; le vider supprime la surcharge.
+Aucun passage par l'administration Django n'est nécessaire.
+
+Un projet ne se supprime pas : le désactiver le retire des listes de saisie
+tout en conservant ses dossiers et leur historique.
+
 ## Calcul du statut
 
 Le statut d'un dossier n'est **jamais saisi ni stocké** : il est dérivé des
@@ -217,7 +229,7 @@ initialise depuis l'application.
 python manage.py test
 ```
 
-253 tests à ce stade :
+272 tests à ce stade :
 
 - `suivi/tests/test_statuts.py` — les treize statuts, **chaque borne exacte**
   (veille, jour pile, lendemain de chaque seuil), la priorité entre branches,
@@ -239,6 +251,8 @@ python manage.py test
   types et tailles refusés, suppression du fichier sur le disque ;
 - `suivi/tests/test_site_public.py` — synchronisation avec le site (API
   simulée) : déduplication, conversion de fuseau, divergences, panne réseau ;
+- `suivi/tests/test_projets.py` — gestion des projets et de leurs délais, et
+  refus pour les rôles non administrateurs ;
 - `suivi/tests/test_gabarits.py` — rend tous les écrans et échoue si de la
   syntaxe de gabarit fuit dans le HTML.
 

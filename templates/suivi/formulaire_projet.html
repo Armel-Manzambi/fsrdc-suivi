@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+
+{% block titre %}{{ titre }}{% endblock %}
+
+{% block contenu %}
+  <h1>{{ titre }}</h1>
+
+  {% if formulaire.non_field_errors %}
+    <div class="erreurs-formulaire" role="alert">
+      <ul>{% for erreur in formulaire.non_field_errors %}<li>{{ erreur }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+
+    <fieldset class="groupe-champs">
+      <legend>Identification</legend>
+      <div class="groupe-champs__grille">
+        {% include 'partiels/champ.html' with champ=formulaire.code %}
+        {% include 'partiels/champ.html' with champ=formulaire.bailleur %}
+        <div class="pleine-largeur">
+          {% include 'partiels/champ.html' with champ=formulaire.libelle %}
+        </div>
+        <div class="pleine-largeur">
+          <label>
+            {{ formulaire.actif }} <span>{{ formulaire.actif.label }}</span>
+          </label>
+          <span class="aide">{{ formulaire.actif.help_text }}</span>
+          {% if projet and not projet.actif and nombre_dossiers %}
+            <p class="erreur">
+              Ce projet compte {{ nombre_dossiers }} dossier{{ nombre_dossiers|pluralize }}
+              actif{{ nombre_dossiers|pluralize }} : ils restent suivis et continuent
+              de déclencher des alertes.
+            </p>
+          {% endif %}
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="groupe-champs">
+      <legend>Délais propres à ce projet</legend>
+      <p class="aide" style="margin:0 0 0.8rem">
+        Les bailleurs n’ont pas tous les mêmes délais de non-objection. Ce qui
+        est saisi ici ne s’applique qu’à ce projet ; laisser vide pour suivre la
+        valeur générale.
+      </p>
+      <div class="groupe-champs__grille">
+        {% include 'partiels/champ.html' with champ=formulaire.delai_avant_evaluation %}
+        {% include 'partiels/champ.html' with champ=formulaire.delai_relance_bailleur %}
+        {% include 'partiels/champ.html' with champ=formulaire.preavis_expiration %}
+        {% include 'partiels/champ.html' with champ=formulaire.delai_correction_resoumission %}
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button type="submit" class="bouton bouton--principal">Enregistrer</button>
+      <a class="bouton bouton--secondaire" href="{% url 'suivi:liste_projets' %}">Annuler</a>
+    </div>
+  </form>
+{% endblock %}

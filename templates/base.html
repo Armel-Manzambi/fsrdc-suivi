@@ -52,6 +52,7 @@
           </li>
         {% endif %}
         {% if user.role == 'ADMIN' %}
+          <li><a href="{% url 'suivi:liste_projets' %}">Projets</a></li>
           <li><a href="{% url 'comptes:liste_utilisateurs' %}">Utilisateurs</a></li>
           <li><a href="{% url 'admin:index' %}">Administration</a></li>
         {% endif %}

@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block titre %}Projets{% endblock %}
+
+{% block contenu %}
+  <div class="barre-page">
+    <h1>Projets</h1>
+    <a class="bouton bouton--principal" href="{% url 'suivi:creer_projet' %}">Nouveau projet</a>
+  </div>
+
+  <div class="carte tableau-defilant" style="padding:0">
+    <table class="tableau">
+      <thead>
+        <tr>
+          <th scope="col">Sigle</th>
+          <th scope="col">Libellé</th>
+          <th scope="col">Bailleur</th>
+          <th scope="col">Dossiers actifs</th>
+          <th scope="col">Délais propres</th>
+          <th scope="col">État</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for projet in projets %}
+          <tr {% if not projet.actif %}class="ligne-archivee"{% endif %}>
+            <td><span class="code-projet">{{ projet.code }}</span></td>
+            <td>{{ projet.libelle }}</td>
+            <td>{{ projet.bailleur }}</td>
+            <td>{{ projet.nombre_dossiers }}</td>
+            <td>
+              {% if projet.parametres.all %}
+                <span class="aide" style="display:inline">
+                  {{ projet.parametres.all|length }} réglage{{ projet.parametres.all|length|pluralize }}
+                </span>
+              {% else %}
+                <span class="absent">Valeurs générales</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if projet.actif %}Actif
+              {% else %}<span class="etiquette etiquette--inactif">Inactif</span>{% endif %}
+            </td>
+            <td><a href="{% url 'suivi:modifier_projet' projet.pk %}">Modifier</a></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="absent">Aucun projet enregistré.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <p class="aide">
+    Un projet ne se supprime pas : le rendre inactif le retire des listes de
+    saisie tout en conservant ses dossiers et leur historique.
+  </p>
+{% endblock %}

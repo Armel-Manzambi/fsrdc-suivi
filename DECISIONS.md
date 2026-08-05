@@ -712,3 +712,37 @@ reprend au passage suivant.
 
 L'appelant s'identifie par un en-tête `User-Agent` explicite, pour que
 l'exploitant du site puisse reconnaître ce trafic dans ses journaux.
+
+## Gestion des projets hors administration Django
+
+§7.1 demande « l'ajout d'un projet sans intervention technique ». L'admin
+Django y suffisait techniquement, mais il est partiellement en anglais, ne suit
+pas l'identité visuelle du Fonds, et surtout expose la table `Parametre` brute :
+régler un délai y demanderait de comprendre un couple clé/valeur et une portée.
+C'est précisément l'intervention technique que la spec veut éviter.
+
+### Les délais présentés comme des champs du projet
+
+Les quatre délais apparaissent comme des champs facultatifs du formulaire de
+projet, avec en aide la valeur générale qui s'appliquera si on les laisse vides.
+La conversion en lignes `Parametre` est faite à l'enregistrement.
+
+Vider un champ **supprime** la surcharge plutôt que d'enregistrer une valeur
+nulle : le projet revient à la valeur générale. Sans cela, un réglage resterait
+actif alors que le champ paraît vide — le genre d'écart entre l'affichage et le
+comportement réel qui fait perdre confiance dans un outil.
+
+### Désactiver plutôt que supprimer
+
+Un projet ne se supprime pas. `Dossier.projet` est en `PROTECT` : supprimer un
+projet portant des dossiers est refusé par la base, ce qui est voulu. Le rendre
+inactif le retire des listes de saisie tout en conservant l'historique. Le
+formulaire signale explicitement combien de dossiers actifs restent suivis
+lorsqu'on désactive un projet — ils continuent de déclencher des alertes.
+
+### Réservé à ADMIN, pas à COORDINATION
+
+La Coordination écrit sur tous les dossiers mais ne gère ni les comptes ni les
+projets (§3). Créer un projet revient à créer une portée d'accès : c'est une
+décision d'administration, pas de gestion courante. Les tests vérifient le refus
+en GET **et** en POST.
