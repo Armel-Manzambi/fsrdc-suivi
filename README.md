@@ -5,8 +5,9 @@ Social de la RDC, en remplacement du classeur Excel à macros. Voir `SPEC.md`
 pour le cahier des charges complet et `DECISIONS.md` pour les choix
 d'architecture et leur justification.
 
-**État d'avancement : les huit étapes sont écrites.** Seul le déploiement
-reste à valider en conditions réelles (voir le tableau ci-dessous).
+**État d'avancement : les huit étapes sont écrites**, et l'application est
+validée contre **PostgreSQL 18.4** — 328 tests, migrations, jeu de démonstration
+et écrans. Seule la mécanique des conteneurs reste à éprouver sur site.
 
 | Étape | État |
 |---|---|
@@ -17,7 +18,7 @@ reste à valider en conditions réelles (voir le tableau ci-dessous).
 | 5. Notifications par e-mail (résumé quotidien + alertes) | livrée |
 | 6. Pièces jointes, exports Excel et PDF | livrée |
 | 7. Import du classeur Excel existant | livrée |
-| 8. Déploiement, sauvegardes, documentation | écrite, **à valider sur site** |
+| 8. Déploiement, sauvegardes, documentation | écrite ; base validée, **conteneurs à éprouver** |
 | + Synchronisation avec le site institutionnel | livrée (hors spec, demandée par le Fonds) |
 
 > **Important** : l'analyse du classeur Excel en service a révélé un cycle

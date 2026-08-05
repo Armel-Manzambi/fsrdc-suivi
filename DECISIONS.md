@@ -818,3 +818,32 @@ les deux écrans, pour qu'ils ne divergent pas.
 Purger le journal aurait été l'autre option : elle est écartée. Un journal
 d'audit tronqué ne vaut rien face à une contestation, et c'est précisément ce
 que la spec attend de lui (§1, « présentable à la hiérarchie et aux bailleurs »).
+
+## Validation sur PostgreSQL
+
+Le développement s'est fait contre SQLite faute de PostgreSQL disponible, ce
+qui constituait le principal risque résiduel : les deux bases diffèrent sur les
+contraintes, les tris avec valeurs nulles, le typage JSON et la sensibilité à la
+casse. Un test qui passe sur l'une peut échouer sur l'autre.
+
+Cette validation a été faite le 05/08/2026 contre **PostgreSQL 18.4**, la
+version installée sur le poste de développement :
+
+| Vérification | Résultat |
+|---|---|
+| 328 tests | tous passent |
+| Migrations (0001 à 0004, plus axes) | appliquées sans erreur |
+| Jeu de démonstration | 4 projets, 5 comptes, 15 dossiers, 9 soumissions |
+| Synchronisation du site | 36 offres relevées |
+| `check --deploy` en configuration production | aucun signalement |
+| Écrans, filtres, exports Excel et PDF | identiques à SQLite |
+
+Les indicateurs du tableau de bord donnent exactement les mêmes valeurs que sur
+SQLite, ce qui confirme que rien ne dépendait d'un comportement propre à l'une
+des deux bases.
+
+**Ce qui reste non validé** se réduit donc à la mécanique des conteneurs :
+construction de l'image, entrée du conteneur web, service cron, service de
+sauvegarde. La couche applicative et la base sont, elles, éprouvées.
+
+SQLite n'est plus utilisé nulle part, pas même en développement.
