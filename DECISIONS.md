@@ -790,3 +790,31 @@ l'exigence de légèreté de §8.
 Le parcours n'est accessible qu'aux rôles autorisés à créer, et une étape
 tardive atteinte directement par l'URL avec une session vide renvoie au début
 plutôt que d'afficher un formulaire final incomplet.
+
+## Deux correctifs
+
+### Mémoire d'alerte et archivage
+
+`notifier_nouvelles_alertes()` remettait à zéro la mémoire d'alerte des seuls
+dossiers **non archivés**. Or `dossiers_en_alerte()` exclut les archivés : un
+dossier archivé alors qu'il était en alerte conservait donc son marqueur
+indéfiniment, et son désarchivage ultérieur ne prévenait plus personne — le
+dossier revenait dans le suivi en silence.
+
+La remise à zéro porte désormais sur tous les dossiers hors alerte, archivés
+compris. Deux tests couvrent le cycle archivage → désarchivage.
+
+### Journal d'audit paginé
+
+Le journal n'est jamais purgé — c'est voulu, la traçabilité prime (§1). Mais la
+fiche chargeait et affichait **tous** les événements : un dossier très actif
+aurait produit une page de plusieurs centaines d'entrées, contraire à
+l'exigence de légèreté de §8.
+
+La fiche n'affiche plus que les dix derniers, avec le total et un lien vers un
+écran dédié paginé. La chronologie est factorisée dans un gabarit partagé par
+les deux écrans, pour qu'ils ne divergent pas.
+
+Purger le journal aurait été l'autre option : elle est écartée. Un journal
+d'audit tronqué ne vaut rien face à une contestation, et c'est précisément ce
+que la spec attend de lui (§1, « présentable à la hiérarchie et aux bailleurs »).

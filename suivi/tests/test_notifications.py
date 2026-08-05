@@ -328,3 +328,53 @@ class CommandeNotificationsTests(BaseNotifications):
 
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn('AO-1', mail.outbox[0].subject)
+
+
+class AlerteEtArchivageTests(BaseNotifications):
+    """
+    Un dossier archivé alors qu'il était en alerte ne doit pas garder sa mémoire
+    d'alerte : son désarchivage ultérieur ne préviendrait plus personne.
+    """
+
+    def setUp(self):
+        mail.outbox = []
+
+    def test_l_archivage_efface_la_memoire_d_alerte(self):
+        dossier = self._dossier_a_evaluer(self.pagdc, 'AO-1', responsable=self.referent)
+        notifications.notifier_nouvelles_alertes(aujourdhui=self.aujourdhui)
+        dossier.refresh_from_db()
+        self.assertEqual(dossier.alerte_notifiee, Statut.A_EVALUER)
+
+        dossier.est_archive = True
+        dossier.save()
+        notifications.notifier_nouvelles_alertes(aujourdhui=self.aujourdhui)
+
+        dossier.refresh_from_db()
+        self.assertEqual(dossier.alerte_notifiee, '')
+
+    def test_le_desarchivage_redeclenche_une_alerte(self):
+        dossier = self._dossier_a_evaluer(self.pagdc, 'AO-1', responsable=self.referent)
+        notifications.notifier_nouvelles_alertes(aujourdhui=self.aujourdhui)
+
+        dossier.est_archive = True
+        dossier.save()
+        notifications.notifier_nouvelles_alertes(aujourdhui=self.aujourdhui)
+
+        dossier.est_archive = False
+        dossier.save()
+        mail.outbox = []
+        envoyes = notifications.notifier_nouvelles_alertes(aujourdhui=self.aujourdhui)
+
+        self.assertEqual(envoyes, 1)
+        self.assertEqual(mail.outbox[0].to, ['referent@test.cd'])
+
+    def test_un_dossier_archive_ne_recoit_aucune_alerte(self):
+        creer_dossier(
+            self.pagdc, self.admin, 'AO-ARCHIVE',
+            date_expiration=self.aujourdhui - jours(30),
+            responsable=self.referent, est_archive=True,
+        )
+        self.assertEqual(
+            notifications.notifier_nouvelles_alertes(aujourdhui=self.aujourdhui), 0
+        )
+        self.assertEqual(mail.outbox, [])

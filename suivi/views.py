@@ -35,6 +35,9 @@ from suivi.models import Dossier, OffreDetectee, PieceJointe, Projet
 from suivi.statuts import ResolveurDelais, calculer_statut
 
 DOSSIERS_PAR_PAGE = 25
+# Nombre d'événements d'audit affichés sur la fiche ; au-delà, l'écran dédié.
+EVENEMENTS_SUR_LA_FICHE = 10
+EVENEMENTS_PAR_PAGE = 50
 
 
 def _dossier_de_la_portee(request, pk, inclure_archives=True):
@@ -200,10 +203,15 @@ def detail_dossier(request, pk):
     )
     from suivi.statuts import CLASSES_CSS, LIBELLES, Statut
 
+    # Le journal n'est pas purgé : un dossier très actif en accumule des
+    # centaines. La fiche n'affiche que les plus récents, le reste est
+    # consultable sur un écran dédié et paginé (§8, pages légères).
+    tous_les_evenements = dossier.evenements.select_related('utilisateur')
     evenements = [
         {'evenement': evenement, 'changements': audit.decrire_changements(evenement)}
-        for evenement in dossier.evenements.select_related('utilisateur')
+        for evenement in tous_les_evenements[:EVENEMENTS_SUR_LA_FICHE]
     ]
+    nombre_evenements = tous_les_evenements.count()
 
     peut_modifier = permissions.peut_modifier_dossier(request.user, dossier)
 
@@ -218,6 +226,8 @@ def detail_dossier(request, pk):
             'statut_libelle': LIBELLES[statut],
             'statut_classe': CLASSES_CSS[statut],
             'evenements': evenements,
+            'nombre_evenements': nombre_evenements,
+            'journal_tronque': nombre_evenements > EVENEMENTS_SUR_LA_FICHE,
             'relances': dossier.relances.select_related('auteur'),
             'pieces_jointes': dossier.pieces_jointes.select_related('auteur'),
             'peut_modifier': peut_modifier,
@@ -257,6 +267,31 @@ def creer_dossier(request):
         request,
         'suivi/formulaire_dossier.html',
         {'formulaire': formulaire, 'titre': 'Nouveau dossier'},
+    )
+
+
+@login_required
+def journal_dossier(request, pk):
+    """Journal d'audit complet d'un dossier, paginé (§7.2.3)."""
+    dossier = _dossier_de_la_portee(request, pk)
+
+    pagination = Paginator(
+        dossier.evenements.select_related('utilisateur'), EVENEMENTS_PAR_PAGE
+    )
+    page = pagination.get_page(request.GET.get('page'))
+
+    return render(
+        request,
+        'suivi/journal_dossier.html',
+        {
+            'dossier': dossier,
+            'page': page,
+            'total': pagination.count,
+            'evenements': [
+                {'evenement': evenement, 'changements': audit.decrire_changements(evenement)}
+                for evenement in page.object_list
+            ],
+        },
     )
 
 

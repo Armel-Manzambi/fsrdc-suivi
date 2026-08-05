@@ -1,0 +1,36 @@
+{% comment %}
+Chronologie du journal d'audit, partagée entre la fiche (dix derniers
+événements) et l'écran de journal complet (paginé).
+{% endcomment %}
+<ul class="chronologie">
+  {% for entree in evenements %}
+    <li>
+      <span class="chronologie__action">
+        {{ entree.evenement.get_type_evenement_display }}
+      </span>
+      <div class="chronologie__meta">
+        {{ entree.evenement.horodatage|date:"d/m/Y à H:i" }} ·
+        {% if entree.evenement.utilisateur %}
+          {{ entree.evenement.utilisateur.nom_complet }}
+        {% else %}
+          Compte supprimé
+        {% endif %}
+      </div>
+      {% if entree.changements %}
+        <ul class="chronologie__ecarts">
+          {% for changement in entree.changements %}
+            <li>
+              {{ changement.libelle }} :
+              {% if changement.a_un_avant %}
+                <span class="valeur-avant">{{ changement.avant }}</span> →
+              {% endif %}
+              <span class="valeur-apres">{{ changement.apres }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </li>
+  {% empty %}
+    <li class="absent">Aucun événement enregistré.</li>
+  {% endfor %}
+</ul>

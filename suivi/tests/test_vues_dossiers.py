@@ -566,3 +566,65 @@ class CycleBailleurTests(TestCase):
             ResolveurDelais().pour_dossier(self.dossier),
         )
         self.assertEqual(statut, Statut.A_RESOUMETTRE)
+
+
+class JournalAuditPagineTests(TestCase):
+    """
+    Le journal n'est jamais purgé : un dossier très actif en accumule des
+    centaines. La fiche doit rester légère (§8).
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.projet = creer_projet('PAGDC')
+        cls.axis = creer_projet('AXIS')
+        cls.admin = creer_utilisateur('admin@test.cd', Utilisateur.Role.ADMIN)
+        cls.referent = creer_utilisateur(
+            'ref@test.cd', Utilisateur.Role.PROJET, projets=[cls.projet]
+        )
+        cls.dossier = creer_dossier(cls.projet, cls.admin, 'AO-1')
+        cls.dossier_axis = creer_dossier(cls.axis, cls.admin, 'AO-AXIS')
+
+        for i in range(25):
+            EvenementDossier.objects.create(
+                dossier=cls.dossier,
+                utilisateur=cls.admin,
+                type_evenement=EvenementDossier.TypeEvenement.MODIFICATION,
+                valeurs_avant={'intitule': f'Avant {i}'},
+                valeurs_apres={'intitule': f'Après {i}'},
+            )
+
+    def setUp(self):
+        self.client.force_login(self.admin)
+
+    def test_la_fiche_ne_charge_pas_tout_le_journal(self):
+        reponse = self.client.get(reverse('suivi:detail_dossier', args=[self.dossier.pk]))
+        self.assertEqual(len(reponse.context['evenements']), 10)
+        self.assertEqual(reponse.context['nombre_evenements'], 25)
+        self.assertTrue(reponse.context['journal_tronque'])
+
+    def test_la_fiche_propose_le_journal_complet(self):
+        reponse = self.client.get(reverse('suivi:detail_dossier', args=[self.dossier.pk]))
+        self.assertContains(reponse, reverse('suivi:journal_dossier', args=[self.dossier.pk]))
+
+    def test_pas_de_lien_si_le_journal_tient_sur_la_fiche(self):
+        court = creer_dossier(self.projet, self.admin, 'AO-COURT')
+        reponse = self.client.get(reverse('suivi:detail_dossier', args=[court.pk]))
+        self.assertFalse(reponse.context['journal_tronque'])
+
+    def test_le_journal_complet_est_pagine(self):
+        reponse = self.client.get(reverse('suivi:journal_dossier', args=[self.dossier.pk]))
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(reponse.context['total'], 25)
+        self.assertEqual(len(reponse.context['evenements']), 25)
+
+    def test_le_journal_reste_soumis_a_la_portee(self):
+        self.client.force_login(self.referent)
+        reponse = self.client.get(reverse('suivi:journal_dossier', args=[self.dossier_axis.pk]))
+        self.assertEqual(reponse.status_code, 404)
+
+    def test_le_journal_exige_une_connexion(self):
+        self.client.logout()
+        reponse = self.client.get(reverse('suivi:journal_dossier', args=[self.dossier.pk]))
+        self.assertEqual(reponse.status_code, 302)
+        self.assertIn('connexion', reponse['Location'])

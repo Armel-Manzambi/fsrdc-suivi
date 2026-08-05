@@ -240,7 +240,7 @@ initialise depuis l'application.
 python manage.py test
 ```
 
-319 tests à ce stade :
+328 tests à ce stade :
 
 - `suivi/tests/test_statuts.py` — les treize statuts, **chaque borne exacte**
   (veille, jour pile, lendemain de chaque seuil), la priorité entre branches,

@@ -214,39 +214,24 @@
       </div>
 
       <div class="carte">
-        <h2 style="margin-top:0">Journal d’audit</h2>
-        <ul class="chronologie">
-          {% for entree in evenements %}
-            <li>
-              <span class="chronologie__action">
-                {{ entree.evenement.get_type_evenement_display }}
-              </span>
-              <div class="chronologie__meta">
-                {{ entree.evenement.horodatage|date:"d/m/Y à H:i" }} ·
-                {% if entree.evenement.utilisateur %}
-                  {{ entree.evenement.utilisateur.nom_complet }}
-                {% else %}
-                  Compte supprimé
-                {% endif %}
-              </div>
-              {% if entree.changements %}
-                <ul class="chronologie__ecarts">
-                  {% for changement in entree.changements %}
-                    <li>
-                      {{ changement.libelle }} :
-                      {% if changement.a_un_avant %}
-                        <span class="valeur-avant">{{ changement.avant }}</span> →
-                      {% endif %}
-                      <span class="valeur-apres">{{ changement.apres }}</span>
-                    </li>
-                  {% endfor %}
-                </ul>
-              {% endif %}
-            </li>
-          {% empty %}
-            <li class="absent">Aucun événement enregistré.</li>
-          {% endfor %}
-        </ul>
+        <h2 style="margin-top:0">
+          Journal d’audit
+          {% if nombre_evenements %}
+            <span class="aide" style="display:inline;font-weight:400">
+              — {{ nombre_evenements }} événement{{ nombre_evenements|pluralize }}
+            </span>
+          {% endif %}
+        </h2>
+
+        {% include 'suivi/partiels/chronologie_audit.html' %}
+
+        {% if journal_tronque %}
+          <div class="actions">
+            <a class="bouton bouton--secondaire" href="{% url 'suivi:journal_dossier' dossier.pk %}">
+              Voir le journal complet
+            </a>
+          </div>
+        {% endif %}
       </div>
     </div>
   </div>

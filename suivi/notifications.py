@@ -249,9 +249,14 @@ def notifier_nouvelles_alertes(aujourdhui=None, connexion=None):
             alerte_notifiee=statut, date_alerte_notifiee=timezone.now()
         )
 
-    # Un dossier sorti d'alerte (traité, ou délai reconfiguré) doit pouvoir
-    # déclencher une nouvelle notification s'il y retombe plus tard.
-    Dossier.objects.filter(~Q(alerte_notifiee=''), est_archive=False).exclude(
+    # Un dossier sorti d'alerte (traité, archivé, ou délai reconfiguré) doit
+    # pouvoir déclencher une nouvelle notification s'il y retombe plus tard.
+    #
+    # Les dossiers archivés sont volontairement inclus dans cette remise à zéro :
+    # `dossiers_en_alerte()` les exclut, donc un dossier archivé alors qu'il était
+    # en alerte garderait sa mémoire indéfiniment — et son désarchivage ultérieur
+    # ne préviendrait plus personne.
+    Dossier.objects.filter(~Q(alerte_notifiee='')).exclude(
         pk__in=en_alerte_maintenant
     ).update(alerte_notifiee='', date_alerte_notifiee=None)
 

@@ -16,6 +16,7 @@ urlpatterns = [
          name='abandonner_saisie_guidee'),
     path('dossiers/<int:pk>/', views.detail_dossier, name='detail_dossier'),
     path('dossiers/<int:pk>/modifier/', views.modifier_dossier, name='modifier_dossier'),
+    path('dossiers/<int:pk>/journal/', views.journal_dossier, name='journal_dossier'),
     path('dossiers/<int:pk>/archiver/', views.archiver_dossier, name='archiver_dossier'),
     path('dossiers/<int:pk>/desarchiver/', views.desarchiver_dossier, name='desarchiver_dossier'),
     path('dossiers/<int:pk>/relance/', views.ajouter_relance, name='ajouter_relance'),

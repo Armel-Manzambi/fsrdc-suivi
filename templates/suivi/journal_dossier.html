@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+
+{% block titre %}Journal — {{ dossier.reference }}{% endblock %}
+
+{% block contenu %}
+  <div class="barre-page">
+    <div>
+      <h1>Journal d’audit</h1>
+      <p class="compteur-resultats">
+        <span class="code-projet">{{ dossier.projet.code }}</span>
+        {{ dossier.reference }} — {{ dossier.intitule }}
+      </p>
+    </div>
+    <a class="bouton bouton--secondaire" href="{% url 'suivi:detail_dossier' dossier.pk %}">
+      Retour au dossier
+    </a>
+  </div>
+
+  <p class="compteur-resultats">
+    {{ total }} événement{{ total|pluralize }} enregistré{{ total|pluralize }}, du plus récent
+    au plus ancien.
+  </p>
+
+  <div class="carte">
+    {% include 'suivi/partiels/chronologie_audit.html' %}
+  </div>
+
+  {% if page.has_other_pages %}
+    <nav class="pagination" aria-label="Pagination du journal">
+      {% if page.has_previous %}
+        <a class="bouton bouton--secondaire" href="?page={{ page.previous_page_number }}">
+          Page précédente
+        </a>
+      {% endif %}
+      <span class="pagination__position">
+        Page {{ page.number }} sur {{ page.paginator.num_pages }}
+      </span>
+      {% if page.has_next %}
+        <a class="bouton bouton--secondaire" href="?page={{ page.next_page_number }}">
+          Page suivante
+        </a>
+      {% endif %}
+    </nav>
+  {% endif %}
+{% endblock %}
