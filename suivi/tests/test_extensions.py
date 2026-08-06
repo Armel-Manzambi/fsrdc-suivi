@@ -166,8 +166,22 @@ class ApplicationInstallableTests(TestCase):
     def test_le_service_worker_est_servi_depuis_la_racine(self):
         """Un service worker ne s'applique qu'au dossier dont il provient."""
         reponse = self.client.get('/service-worker.js')
-        self.assertEqual(reponse.status_code, 302)
-        self.assertIn('service-worker.js', reponse['Location'])
+        self.assertEqual(reponse.status_code, 200)
+        self.assertIn('javascript', reponse['Content-Type'])
+        self.assertEqual(reponse['Service-Worker-Allowed'], '/')
+
+    def test_le_service_worker_n_est_pas_mis_en_cache(self):
+        """
+        Son URL doit rester stable et son contenu frais : c'est en comparant ce
+        qui est servi ici que le navigateur détecte une nouvelle version.
+        """
+        reponse = self.client.get('/service-worker.js')
+        self.assertIn('no-cache', reponse['Cache-Control'])
+
+    def test_le_service_worker_est_accessible_sans_connexion(self):
+        """Il est chargé par le navigateur, pas par une session applicative."""
+        self.client.logout()
+        self.assertEqual(self.client.get('/service-worker.js').status_code, 200)
 
     @override_settings(DEBUG=True)
     def test_pas_de_service_worker_en_developpement(self):

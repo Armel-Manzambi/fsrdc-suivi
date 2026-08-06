@@ -8,6 +8,7 @@ de l'application et sans exposer l'admin aux utilisateurs courants.
 
 from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView, PasswordChangeView
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -123,10 +124,16 @@ class ModificationUtilisateurView(AdministrateurRequisMixin, UpdateView):
         return contexte
 
 
+@login_required
 def reinitialiser_mot_de_passe(request, pk):
-    """Réinitialisation d'un mot de passe par l'administrateur (§8)."""
-    if not request.user.is_authenticated:
-        return redirect('comptes:connexion')
+    """
+    Réinitialisation d'un mot de passe par l'administrateur (§8).
+
+    `@login_required` en plus de la vérification de rôle : la redirection vers
+    la page de connexion est ainsi cohérente avec le reste de l'application, et
+    la protection ne repose pas sur le seul contrôle écrit dans le corps de la
+    fonction — qu'une réécriture pourrait supprimer sans qu'on s'en aperçoive.
+    """
     if not permissions.peut_gerer_comptes(request.user):
         raise PermissionDenied("Cette action est réservée à l'administrateur de l'application.")
 

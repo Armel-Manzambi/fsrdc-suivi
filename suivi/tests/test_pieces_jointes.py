@@ -224,3 +224,39 @@ class SuppressionTests(BasePiecesJointes):
         self.assertContains(
             reponse, reverse('suivi:telecharger_piece_jointe', args=[self.piece.pk])
         )
+
+
+class AucuneRouteMediaTests(TestCase):
+    """
+    Aucune route ne dessert MEDIA_URL, pas même en développement.
+
+    Django propose `static(MEDIA_URL, ...)` en mode DEBUG, mais cette route sert
+    les fichiers **sans aucune vérification** : n'importe qui devinant une URL
+    téléchargerait un rapport d'évaluation. L'écart avec la production serait
+    d'autant plus trompeur que tout le reste de l'application contrôle la portée.
+    """
+
+    def test_media_url_n_est_pas_desservie(self):
+        from django.conf import settings
+        from django.urls import Resolver404, resolve
+
+        chemin = f'{settings.MEDIA_URL}dossiers/PAGDC/1/rapport.pdf'
+        with self.assertRaises(Resolver404):
+            resolve(chemin)
+
+    @override_settings(DEBUG=True)
+    def test_toujours_pas_desservie_en_developpement(self):
+        from django.conf import settings
+        from django.urls import Resolver404, resolve
+
+        with self.assertRaises(Resolver404):
+            resolve(f'{settings.MEDIA_URL}dossiers/PAGDC/1/rapport.pdf')
+
+    def test_le_telechargement_controle_reste_la_seule_voie(self):
+        from django.urls import reverse
+
+        # La route existe bien, elle, et exige une session (voir
+        # test_pieces_jointes.py pour le contrôle de portée complet).
+        reponse = self.client.get(reverse('suivi:telecharger_piece_jointe', args=[1]))
+        self.assertEqual(reponse.status_code, 302)
+        self.assertIn('connexion', reponse['Location'])

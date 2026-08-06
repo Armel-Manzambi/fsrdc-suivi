@@ -945,3 +945,53 @@ vérifient nommément :
 La page répond à « le portefeuille est-il tenu ? », jamais à « où en est tel
 dossier ? ». Le gabarit est autonome, sans `base.html`, pour qu'aucun ajout
 ultérieur à la navigation ne s'y retrouve par inadvertance.
+
+## Relecture à froid
+
+Faite une fois la spécification couverte, en repartant des URL plutôt que du
+code : recenser toutes les routes et vérifier une à une ce qui les protège. Deux
+défauts en sont sortis, tous deux invisibles depuis les tests existants.
+
+### `/media/` servait les pièces jointes sans aucun contrôle
+
+Django propose `static(MEDIA_URL, ...)` en mode DEBUG, et cette ligne figurait
+dans `config/urls.py` depuis l'étape 1. Elle sert les fichiers **directement**,
+sans authentification ni vérification de portée : en développement, une URL
+devinée donnait accès à un rapport d'évaluation.
+
+La route est supprimée, y compris en développement. Les pièces jointes passent
+donc toujours par `telecharger_piece_jointe`, dans les deux environnements —
+un écart de comportement entre développement et production sur un contrôle
+d'accès est exactement ce qui produit une fausse confiance.
+
+Trois tests verrouillent l'absence de cette route, dont un avec `DEBUG=True`.
+
+### Le service worker était servi depuis `/static/`
+
+Deux contraintes se combinaient mal :
+
+- un service worker ne s'applique qu'au dossier dont il provient : sous
+  `/static/`, il ne couvrirait que `/static/` ;
+- son URL doit rester **stable**, car c'est en comparant le contenu servi à
+  cette adresse que le navigateur détecte une nouvelle version.
+
+La première version redirigeait `/service-worker.js` vers le fichier statique.
+Avec `ManifestStaticFilesStorage`, cela visait un chemin non versionné, servi
+avec les en-têtes de cache longs que les reverse proxies posent volontiers sur
+`/static/` — le worker aurait pu ne jamais se mettre à jour.
+
+Il est désormais envoyé par une vue dédiée, à URL stable et en `no-cache`.
+
+### `collectstatic` vérifié en configuration production
+
+`ManifestStaticFilesStorage` échoue si une feuille de style référence un fichier
+absent, et cet échec bloquerait le démarrage du conteneur. Vérifié : 137 fichiers
+traités, aucune référence manquante.
+
+### Cohérence des protections
+
+`reinitialiser_mot_de_passe` vérifiait l'authentification dans son corps plutôt
+que par un décorateur. Le comportement était correct, mais la protection
+reposait sur une ligne qu'une réécriture pouvait supprimer sans que rien ne le
+signale. `@login_required` a été ajouté, la vérification de rôle restant en
+place.

@@ -194,8 +194,11 @@ courrier de transmission, avis de non-objection) : PDF, Word, Excel ou image,
 dans la limite de `PIECES_JOINTES_TAILLE_MAX_MO`.
 
 Les fichiers ne sont **jamais servis directement** depuis `MEDIA_ROOT` : le
-téléchargement passe par une vue qui vérifie la portée de l'utilisateur. Ne pas
-configurer le reverse proxy pour servir `/media/` en direct — cela
+téléchargement passe par une vue qui vérifie la portée de l'utilisateur.
+Aucune route ne dessert `MEDIA_URL`, pas même en développement — un écart de
+comportement sur un contrôle d'accès produirait une fausse confiance.
+
+Ne pas configurer le reverse proxy pour servir `/media/` en direct : cela
 contournerait ce contrôle. Seul `/static/` peut l'être.
 
 La liste des dossiers et le tableau de bord s'exportent en Excel et en PDF,
@@ -269,7 +272,7 @@ initialise depuis l'application.
 python manage.py test
 ```
 
-376 tests à ce stade :
+381 tests à ce stade :
 
 - `suivi/tests/test_statuts.py` — les treize statuts, **chaque borne exacte**
   (veille, jour pile, lendemain de chaque seuil), la priorité entre branches,

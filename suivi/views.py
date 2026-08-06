@@ -7,6 +7,7 @@ construit son propre filtre par projet (§3). Un dossier hors portée renvoie
 """
 
 import datetime
+from pathlib import Path
 
 from django.conf import settings
 from django.contrib import messages
@@ -113,6 +114,34 @@ def liste_dossiers(request):
     if request.headers.get('HX-Request'):
         return render(request, 'suivi/partiels/tableau_dossiers.html', contexte)
     return render(request, 'suivi/liste_dossiers.html', contexte)
+
+
+def service_worker(request):
+    """
+    Sert le service worker depuis la racine du site (§7.3).
+
+    Deux contraintes se combinent ici :
+
+    - un service worker ne s'applique qu'au dossier dont il provient. Servi
+      sous `/static/`, il ne couvrirait que `/static/` et n'aurait aucun effet ;
+    - son URL doit rester **stable**. C'est en comparant le contenu servi à
+      cette adresse que le navigateur détecte une nouvelle version ; une URL
+      versionnée créerait une inscription distincte à chaque déploiement, sans
+      jamais remplacer la précédente.
+
+    D'où un envoi direct du fichier avec `no-cache` : le reverse proxy pose
+    volontiers un cache long sur `/static/`, ce qui figerait le worker.
+    """
+    chemin = Path(settings.BASE_DIR) / 'static' / 'js' / 'service-worker.js'
+    try:
+        contenu = chemin.read_text(encoding='utf-8')
+    except FileNotFoundError:
+        raise Http404
+
+    reponse = HttpResponse(contenu, content_type='application/javascript; charset=utf-8')
+    reponse['Cache-Control'] = 'no-cache, max-age=0'
+    reponse['Service-Worker-Allowed'] = '/'
+    return reponse
 
 
 def tableau_public(request):
